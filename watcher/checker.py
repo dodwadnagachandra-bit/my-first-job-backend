@@ -28,9 +28,14 @@ def check_company(company, repo, fetch=fetch_jobs, max_age_days=DEFAULT_MAX_AGE_
     return result
 
 
-def run_all(repo, fetch=fetch_jobs, max_age_days=DEFAULT_MAX_AGE_DAYS, now=None):
+def run_all(repo, fetch=fetch_jobs, max_age_days=DEFAULT_MAX_AGE_DAYS, now=None, only_ats=None, skip_ats=None):
+    """Check every active company. only_ats / skip_ats are sets of ats_type names that narrow the list."""
     summary = {"checked": 0, "failed": 0, "new_jobs": []}
     for company in repo.get_active_companies():
+        if only_ats and company["ats_type"] not in only_ats:
+            continue
+        if skip_ats and company["ats_type"] in skip_ats:
+            continue
         try:
             result = check_company(company, repo, fetch, max_age_days, now)
         except Exception:

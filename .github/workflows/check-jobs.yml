@@ -32,3 +32,4 @@ jobs:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
           MAX_AGE_DAYS: "2"
+          SKIP_ATS: "workday"  # Workday refuses GitHub servers; the PC checks those

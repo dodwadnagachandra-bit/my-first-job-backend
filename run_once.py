@@ -1,7 +1,7 @@
 import logging
 
 from watcher.checker import run_all
-from watcher.config import load_settings
+from watcher.config import load_ats_filters, load_settings
 from watcher.repository import create_repository
 
 
@@ -9,8 +9,13 @@ def main():
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     url, key, max_age_days = load_settings()
     repo = create_repository(url, key)
-    summary = run_all(repo, max_age_days=max_age_days)
+    only_ats, skip_ats = load_ats_filters()
+    summary = run_all(repo, max_age_days=max_age_days, only_ats=only_ats, skip_ats=skip_ats)
     print(f"Looking at jobs posted in the last {max_age_days} days")
+    if only_ats:
+        print(f"Only these systems: {', '.join(sorted(only_ats))}")
+    if skip_ats:
+        print(f"Skipping these systems: {', '.join(sorted(skip_ats))}")
     print(
         f"Checked {summary['checked']} companies, "
         f"{summary['failed']} failed, {len(summary['new_jobs'])} new jobs"

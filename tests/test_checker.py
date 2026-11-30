@@ -123,6 +123,27 @@ class WindowTests(unittest.TestCase):
         self.assertEqual(repo.get_open_job_ids("c1"), {"1"})
 
 
+class AtsFilterTests(unittest.TestCase):
+    def _repo(self):
+        workday = dict(make_company("w", "Workday Co"), ats_type="workday")
+        eightfold = dict(make_company("e", "Eightfold Co"), ats_type="eightfold")
+        return FakeRepository([workday, eightfold]), workday, eightfold
+
+    def test_only_ats_checks_just_those_systems(self):
+        repo, workday, eightfold = self._repo()
+        summary = run_all(repo, fetch=lambda *a, **k: [make_job("1")], only_ats={"workday"})
+        self.assertEqual(summary["checked"], 1)
+        self.assertIsNotNone(workday["last_checked_at"])
+        self.assertIsNone(eightfold["last_checked_at"])
+
+    def test_skip_ats_leaves_those_systems_out(self):
+        repo, workday, eightfold = self._repo()
+        summary = run_all(repo, fetch=lambda *a, **k: [make_job("1")], skip_ats={"workday"})
+        self.assertEqual(summary["checked"], 1)
+        self.assertIsNone(workday["last_checked_at"])
+        self.assertIsNotNone(eightfold["last_checked_at"])
+
+
 class ConfigTests(unittest.TestCase):
     def test_settings_default_to_two_days_and_can_be_overridden(self):
         from watcher import config
@@ -131,6 +152,11 @@ class ConfigTests(unittest.TestCase):
             self.assertEqual(config.load_settings(), ("https://x.supabase.co", "k", 2))
         with patch.object(config, "load_dotenv"), patch.dict(os.environ, dict(base, MAX_AGE_DAYS="7"), clear=True):
             self.assertEqual(config.load_settings()[2], 7)
+
+    def test_ats_filters_are_read_from_the_environment(self):
+        from watcher import config
+        with patch.dict(os.environ, {"ONLY_ATS": "Workday, lever", "SKIP_ATS": ""}, clear=True):
+            self.assertEqual(config.load_ats_filters(), ({"workday", "lever"}, set()))
 
     def test_missing_keys_give_a_clear_error(self):
         from watcher import config
