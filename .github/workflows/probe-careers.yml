@@ -1,0 +1,32 @@
+name: Probe career pages
+
+# Manual only: run it from the Actions tab when we add a new batch of companies.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write   # lets the job save probe_results.csv back into the repo
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Get the code
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install libraries
+        run: pip install -r requirements.txt
+      - name: Probe every career page
+        run: python probe_careers.py
+      - name: Save the results into the repo
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add probe_results.csv
+          git commit -m "Save career page probe results" || echo "nothing to save"
+          git push
