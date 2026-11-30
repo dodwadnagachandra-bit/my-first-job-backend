@@ -5,7 +5,11 @@ insert into companies (name, ats_type, ats_slug, careers_url, fetch_filter) valu
   ('Lam Research',      'eightfold',       'lamresearch.eightfold.ai/lamresearch.com', 'https://lamresearch.eightfold.ai/careers',             'India'),
   ('Texas Instruments', 'oraclecloud',     'edbz.fa.us2.oraclecloud.com/CX',           'https://careers.ti.com/en/sites/CX',                   'India'),
   ('Honeywell',         'oraclecloud',     'ibqbjb.fa.ocs.oraclecloud.com/Honeywell',  'https://careers.honeywell.com/en/sites/Honeywell',     'India'),
-  ('Renesas Electronics','smartrecruiters','RenesasElectronics',                       'https://jobs.smartrecruiters.com/RenesasElectronics',  'in')
+  ('Renesas Electronics','smartrecruiters','RenesasElectronics',                       'https://jobs.smartrecruiters.com/RenesasElectronics',  'in'),
+  ('onsemi',            'oraclecloud',     'hctz.fa.us2.oraclecloud.com/CX_1001',      'https://www.onsemi.com/careers',                       'India'),
+  ('Emerson',           'oraclecloud',     'hdjq.fa.us2.oraclecloud.com/CX_1',         'https://www.emerson.com/en/corporate/careers',         'India'),
+  ('KPMG India',        'oraclecloud',     'ejgk.fa.em2.oraclecloud.com/CX_3',         'https://kpmg.com/in/en/careers.html',                  'India'),
+  ('Zensar Technologies','oraclecloud',    'fa-etvl-saasfaprod1.fa.ocs.oraclecloud.com/CX_1', 'https://www.zensar.com/careers',                'India')
 on conflict (ats_type, ats_slug) do nothing;
--- Still being tested: Workday companies (Accenture, Genpact, Marvell, Valeo, Intel), Oracle Cloud
--- (onsemi, Emerson, KPMG, Zensar), Arm (iCIMS). Not yet supported: Google, Microsoft, Infosys, BMW.
+-- Blocked from GitHub's servers: Workday companies (Accenture, Genpact, Marvell, Valeo, Intel) answer
+-- "429 Too Many Requests"; Arm (iCIMS) shows a robot check. Not yet supported: Google, Microsoft, Infosys, BMW.
