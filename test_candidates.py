@@ -5,7 +5,21 @@ Run on GitHub (workflow 'Test new companies'). Read-only: it never touches the d
 import csv
 from datetime import datetime, timedelta, timezone
 
-from watcher.fetchers import fetch_jobs, filter_recent
+import requests
+
+from watcher.fetchers import BROWSER_HEADERS, fetch_jobs, filter_recent
+
+
+def save_page_snippet(row):
+    """When a reader finds nothing, keep the start of the page so we can see why."""
+    url = f"https://{row['slug']}/jobs/search?ss=1&in_iframe=1"
+    try:
+        page = requests.get(url, headers=BROWSER_HEADERS, timeout=20)
+        body = f"{page.status_code} {page.url}\n{page.text[:3000]}"
+    except requests.RequestException as error:
+        body = f"could not fetch: {error}"
+    with open("debug_pages.txt", "a", encoding="utf-8") as handle:
+        handle.write(f"===== {row['name']} =====\n{body}\n\n")
 
 
 def test_one(row):
@@ -25,6 +39,7 @@ def test_one(row):
             result["sample"] = f"{first.title} | {first.location} | {first.url}"
         else:
             result["status"] = "zero-jobs"
+            save_page_snippet(row)
     except Exception as error:  # report every failure instead of stopping the whole test
         result["status"] = "error"
         result["error"] = f"{type(error).__name__}: {str(error)[:150]}"

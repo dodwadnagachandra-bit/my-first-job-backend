@@ -21,15 +21,14 @@ jobs:
           cache: pip
       - name: Install libraries
         run: pip install -r requirements.txt
-      - name: Probe career pages again
-        run: python probe_careers.py
       - name: Try every candidate company
-        run: python test_candidates.py
+        run: rm -f debug_pages.txt && python test_candidates.py
       - name: Save the results into the repo
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add probe_results.csv test_results.csv
+          touch debug_pages.txt
+          git add test_results.csv debug_pages.txt
           git commit -m "Save probe and test results" || echo "nothing to save"
           git pull --rebase
           git push

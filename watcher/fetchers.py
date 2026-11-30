@@ -44,9 +44,19 @@ def _get_json(url):
     return response.json()
 
 
-def _post_json(url, payload):
+BROWSER_HEADERS = {
+    "User-Agent": (
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+        "(KHTML, like Gecko) Chrome/124.0 Safari/537.36"
+    ),
+    "Accept": "application/json",
+    "Accept-Language": "en-US,en;q=0.9",
+}
+
+
+def _post_json(url, payload, headers=None):
     response = _request_with_retry(
-        lambda: requests.post(url, json=payload, headers=HEADERS, timeout=TIMEOUT_SECONDS)
+        lambda: requests.post(url, json=payload, headers=headers or HEADERS, timeout=TIMEOUT_SECONDS)
     )
     return response.json()
 
@@ -144,6 +154,7 @@ def fetch_workday(slug, fetch_filter=None, cutoff=None):
     tenant, server, site = slug.split("/")
     base = f"https://{tenant}.{server}.myworkdayjobs.com"
     api = f"{base}/wday/cxs/{tenant}/{site}/jobs"
+    headers = {**BROWSER_HEADERS, "Origin": base, "Referer": f"{base}/{site}"}
     jobs = []
     offset = 0
     total = None
@@ -154,7 +165,7 @@ def fetch_workday(slug, fetch_filter=None, cutoff=None):
             "offset": offset,
             "searchText": fetch_filter or "",
         }
-        data = _post_json(api, payload)
+        data = _post_json(api, payload, headers=headers)
         if total is None:
             total = data.get("total", 0)
         postings = data.get("jobPostings", [])
