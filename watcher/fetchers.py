@@ -170,11 +170,13 @@ def fetch_workday(slug, fetch_filter=None, cutoff=None):
             total = data.get("total", 0)
         postings = data.get("jobPostings", [])
         for item in postings:
-            path = item["externalPath"]
+            path = item.get("externalPath")
+            if not path:
+                continue  # some entries (headers, featured items) have no job link; skip them
             jobs.append(
                 Job(
                     external_id=path,
-                    title=item["title"],
+                    title=item.get("title", ""),
                     location=item.get("locationsText", ""),
                     url=f"{base}/{site}{path}",
                     posted_at=_workday_posted_at(item.get("postedOn")),

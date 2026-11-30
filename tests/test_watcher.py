@@ -69,6 +69,13 @@ class FetcherTests(unittest.TestCase):
         self.assertEqual(post.call_args_list[0].args[1]["searchText"], "India")
         self.assertEqual(post.call_args_list[1].args[1]["offset"], 20)
 
+    def test_workday_skips_entries_without_a_job_link(self):
+        page = {"total": 2, "jobPostings": [{"title": "Header only"},
+                                            {"title": "Real job", "externalPath": "/job/India/Real_R1"}]}
+        with patch.object(fetchers, "_post_json", side_effect=[page]):
+            jobs = fetchers.fetch_jobs("workday", "acme/wd1/External", "India")
+        self.assertEqual([j.title for j in jobs], ["Real job"])
+
     def test_eightfold_pages_and_builds_links(self):
         def pos(i):
             return {"id": 1000 + i, "name": f"Engineer {i}", "locations": ["Hyderabad, India"], "postedTs": 1795737600}
