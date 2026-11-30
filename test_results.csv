@@ -1,0 +1,12 @@
+name,ats_type,slug,filter,status,read,last_2_days,last_7_days,sample,error
+Accenture,workday,accenture/wd103/AccentureCareers,India,error,0,0,0,,HTTPError: 429 Client Error: Too Many Requests for url: https://accenture.wd103.myworkdayjobs.com/wday/cxs/accenture/AccentureCareers/jobs
+Genpact,workday,genpact/wd108/External_Careers,India,error,0,0,0,,HTTPError: 429 Client Error: Too Many Requests for url: https://genpact.wd108.myworkdayjobs.com/wday/cxs/genpact/External_Careers/jobs
+Marvell,workday,marvell/wd1/MarvellCareers,India,error,0,0,0,,HTTPError: 429 Client Error: Too Many Requests for url: https://marvell.wd1.myworkdayjobs.com/wday/cxs/marvell/MarvellCareers/jobs
+Valeo,workday,valeo/wd3/valeo_jobs,India,error,0,0,0,,HTTPError: 429 Client Error: Too Many Requests for url: https://valeo.wd3.myworkdayjobs.com/wday/cxs/valeo/valeo_jobs/jobs
+Intel,workday,intel/wd1/External,India,error,0,0,0,,HTTPError: 429 Client Error: Too Many Requests for url: https://intel.wd1.myworkdayjobs.com/wday/cxs/intel/External/jobs
+Micron Technology,eightfold,micron.eightfold.ai/micron.com,India,ok,50,7,36,"SNR ENGINEER, PKG RELIABILITY (Data Science and AI Focused) | Gujarat, India | https://micron.eightfold.ai/careers/job/45684246",
+Lam Research,eightfold,lamresearch.eightfold.ai/lamresearch.com,India,ok,40,6,25,Lead - Financial Analyst | IN-Bangalore (3811) | https://lamresearch.eightfold.ai/careers/job/1099555289111,
+Texas Instruments,oraclecloud,edbz.fa.us2.oraclecloud.com/CX,India,ok,12,1,8,"Validation/Characterization Engineer | Bengaluru, Karnataka, India | https://edbz.fa.us2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX/job/25020541",
+Honeywell,oraclecloud,ibqbjb.fa.ocs.oraclecloud.com/Honeywell,India,ok,59,16,54,"Intern Bachelors AI | Bengaluru, Karnataka, India | https://ibqbjb.fa.ocs.oraclecloud.com/hcmUI/CandidateExperience/en/sites/Honeywell/job/159831",
+Renesas Electronics,smartrecruiters,RenesasElectronics,in,ok,110,1,7,"Sr Software Engineer – Backend | Dummy, IN | https://jobs.smartrecruiters.com/RenesasElectronics/744000164230410",
+Arm (early careers),icims,earlycareers-arm.icims.com,,zero-jobs,0,0,0,,
