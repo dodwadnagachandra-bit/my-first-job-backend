@@ -33,7 +33,7 @@ SIGNATURES = [
     ("workable", r"apply\.workable\.com/([a-z0-9_-]+)"),
     ("jobvite", r"jobs\.jobvite\.com/([a-z0-9_-]+)"),
     ("icims", r"([a-z0-9-]+\.icims\.com)"),
-    ("oracle-cloud", r"([a-z0-9-]+\.fa\.[a-z0-9]+\.oraclecloud\.com)"),
+    ("oracle-cloud", r"([a-z0-9-]+\.fa\.[a-z0-9]+\.oraclecloud\.com(?:/hcmUI/CandidateExperience/[a-z]{2}/sites/[A-Za-z0-9_]+)?)"),
     ("successfactors", r"((?:career|jobs)[a-z0-9-]*\.successfactors\.(?:com|eu))"),
     ("taleo", r"([a-z0-9-]+\.taleo\.net)"),
     ("phenom", r"(phenompeople|phenom\.com)"),

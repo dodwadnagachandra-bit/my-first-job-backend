@@ -91,6 +91,53 @@ class FetcherTests(unittest.TestCase):
             jobs = fetchers.fetch_jobs("webpage", "https://site.test/careers/", "recruit")
         self.assertEqual([j.url for j in jobs], ["https://site.test/careers/ad1.pdf"])
 
+    def test_smartrecruiters_pages_and_builds_links(self):
+        def item(i):
+            return {"id": f"7440000{i}", "name": f"Design Engineer {i}", "releasedDate": "2026-11-28T09:30:00.000Z",
+                    "location": {"city": "Bengaluru", "region": "KA", "country": "in"}}
+        pages = [{"totalFound": 3, "content": [item(0), item(1)]}, {"totalFound": 3, "content": [item(2)]}]
+        with patch.object(fetchers, "_get_json", side_effect=pages) as get:
+            jobs = fetchers.fetch_jobs("smartrecruiters", "RenesasElectronics", "IN")
+        self.assertEqual(len(jobs), 3)
+        self.assertEqual(jobs[0].location, "Bengaluru, KA, IN")
+        self.assertEqual(jobs[0].url, "https://jobs.smartrecruiters.com/RenesasElectronics/74400000")
+        self.assertIn("country=in", get.call_args_list[0].args[0])
+        self.assertIn("offset=2", get.call_args_list[1].args[0])
+        self.assertIsNotNone(fetchers.parse_posted(jobs[0].posted_at))
+
+    def _oracle_page(self, ids, total, location="Bengaluru, India", posted="2026-11-28"):
+        reqs = [{"Id": str(i), "Title": f"Engineer {i}", "PrimaryLocation": location, "PostedDate": posted}
+                for i in ids]
+        return {"items": [{"TotalJobsCount": total, "requisitionList": reqs}]}
+
+    def test_oraclecloud_pages_filters_location_and_builds_links(self):
+        pages = [self._oracle_page([1, 2], 3), self._oracle_page([3], 3, location="Dallas, United States")]
+        with patch.object(fetchers, "_get_json", side_effect=pages) as get:
+            jobs = fetchers.fetch_jobs("oraclecloud", "edbz.fa.us2.oraclecloud.com/CX", "India")
+        self.assertEqual([j.external_id for j in jobs], ["1", "2"])
+        self.assertEqual(jobs[0].url,
+                         "https://edbz.fa.us2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX/job/1")
+        self.assertIn("siteNumber%3DCX", get.call_args_list[0].args[0])
+        self.assertIn("offset%3D2", get.call_args_list[1].args[0])
+
+    def test_oraclecloud_stops_when_a_whole_page_is_old(self):
+        old = self._oracle_page([1, 2], 100, posted="2026-11-01")
+        cutoff = datetime(2026, 11, 27, tzinfo=timezone.utc)
+        with patch.object(fetchers, "_get_json", side_effect=[old]) as get:
+            fetchers.fetch_jobs("oraclecloud", "host.test/CX", None, cutoff)
+        self.assertEqual(get.call_count, 1)
+
+    def test_icims_collects_job_links_and_stops_on_repeat(self):
+        html = ('<a href="https://c.icims.com/jobs/1234/graduate-rtl/job?in_iframe=1">Graduate RTL Engineer</a>'
+                '<a href="https://c.icims.com/jobs/1234/graduate-rtl/job?in_iframe=1">Graduate RTL Engineer</a>'
+                '<a href="/jobs/search?pr=1">Next</a>'
+                '<a href="https://c.icims.com/jobs/5678/intern/job">Silicon Intern</a>')
+        with patch.object(fetchers, "_get_text", return_value=html) as get:
+            jobs = fetchers.fetch_jobs("icims", "c.icims.com")
+        self.assertEqual([j.external_id for j in jobs], ["1234", "5678"])
+        self.assertEqual(jobs[0].url, "https://c.icims.com/jobs/1234/job")
+        self.assertEqual(get.call_count, 2)  # page 0 found jobs, page 1 found nothing new
+
     def test_unknown_ats_is_rejected(self):
         with self.assertRaises(ValueError):
             fetchers.fetch_jobs("workday", "c")

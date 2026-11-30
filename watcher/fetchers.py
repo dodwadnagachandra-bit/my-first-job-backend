@@ -266,11 +266,122 @@ def fetch_webpage(url, fetch_filter=None, cutoff=None):
     return jobs
 
 
+SMARTRECRUITERS_PAGE_SIZE = 100
+SMARTRECRUITERS_MAX_PAGES = 10
+
+
+def fetch_smartrecruiters(slug, fetch_filter=None, cutoff=None):
+    """slug is the company id, e.g. 'RenesasElectronics'. fetch_filter is a 2-letter country code, e.g. 'in'."""
+    jobs = []
+    offset = 0
+    for _ in range(SMARTRECRUITERS_MAX_PAGES):
+        params = {"limit": SMARTRECRUITERS_PAGE_SIZE, "offset": offset}
+        if fetch_filter:
+            params["country"] = fetch_filter.lower()
+        data = _get_json(f"https://api.smartrecruiters.com/v1/companies/{slug}/postings?{urlencode(params)}")
+        items = data.get("content", [])
+        for item in items:
+            place = item.get("location") or {}
+            parts = [place.get("city"), place.get("region"), (place.get("country") or "").upper()]
+            jobs.append(
+                Job(
+                    external_id=str(item["id"]),
+                    title=item["name"],
+                    location=", ".join(part for part in parts if part),
+                    url=f"https://jobs.smartrecruiters.com/{slug}/{item['id']}",
+                    posted_at=item.get("releasedDate"),
+                )
+            )
+        offset += len(items)
+        if not items or offset >= data.get("totalFound", 0):
+            break
+        time.sleep(PAGE_DELAY_SECONDS)
+    return jobs
+
+
+ORACLE_PAGE_SIZE = 25
+ORACLE_MAX_PAGES = 40
+
+
+def fetch_oraclecloud(slug, fetch_filter=None, cutoff=None):
+    """slug looks like 'edbz.fa.us2.oraclecloud.com/CX' = host/site. fetch_filter = text the location must contain."""
+    host, site = slug.split("/")
+    api = f"https://{host}/hcmRestApi/resources/latest/recruitingCEJobRequisitions"
+    jobs = []
+    offset = 0
+    for _ in range(ORACLE_MAX_PAGES):
+        finder = f"findReqs;siteNumber={site},limit={ORACLE_PAGE_SIZE},offset={offset},sortBy=POSTING_DATES_DESC"
+        query = urlencode({"onlyData": "true", "expand": "requisitionList.secondaryLocations", "finder": finder})
+        data = _get_json(f"{api}?{query}")
+        block = (data.get("items") or [{}])[0]
+        requisitions = block.get("requisitionList", [])
+        total = block.get("TotalJobsCount", 0)
+        for item in requisitions:
+            location = item.get("PrimaryLocation") or ""
+            if fetch_filter and fetch_filter.lower() not in location.lower():
+                continue
+            jobs.append(
+                Job(
+                    external_id=str(item["Id"]),
+                    title=item["Title"],
+                    location=location,
+                    url=f"https://{host}/hcmUI/CandidateExperience/en/sites/{site}/job/{item['Id']}",
+                    posted_at=item.get("PostedDate"),
+                )
+            )
+        offset += len(requisitions)
+        if not requisitions or offset >= total:
+            break
+        if cutoff is not None:
+            dates = [parse_posted(item.get("PostedDate")) for item in requisitions]
+            if all(d is not None and d < cutoff for d in dates):
+                break
+        time.sleep(PAGE_DELAY_SECONDS)
+    return jobs
+
+
+ICIMS_MAX_PAGES = 10
+
+
+def fetch_icims(slug, fetch_filter=None, cutoff=None):
+    """slug is the portal host, e.g. 'earlycareers-arm.icims.com'. fetch_filter is a regex on the job title.
+
+    iCIMS lists show no posting date, so these jobs have none; new ones are spotted by comparison.
+    """
+    pattern = re.compile(fetch_filter, re.IGNORECASE) if fetch_filter else None
+    found = {}
+    for page in range(ICIMS_MAX_PAGES):
+        url = f"https://{slug}/jobs/search?ss=1&in_iframe=1&pr={page}"
+        collector = _LinkCollector()
+        collector.feed(_get_text(url))
+        before = len(found)
+        for href, text in collector.links:
+            match = re.search(r"/jobs/(\d+)/", href or "")
+            if not match or not text:
+                continue
+            job_id = match.group(1)
+            if job_id in found or (pattern and not pattern.search(text)):
+                continue
+            found[job_id] = Job(
+                external_id=job_id,
+                title=text,
+                location="",
+                url=f"https://{slug}/jobs/{job_id}/job",
+            )
+        if len(found) == before:
+            break
+        time.sleep(PAGE_DELAY_SECONDS)
+    return list(found.values())
+
+
 FETCHERS = {
     "greenhouse": fetch_greenhouse,
     "lever": fetch_lever,
     "workday": fetch_workday,
     "eightfold": fetch_eightfold,
+    "smartrecruiters": fetch_smartrecruiters,
+    "oraclecloud": fetch_oraclecloud,
+    "icims": fetch_icims,
     "webpage": fetch_webpage,
 }
 
