@@ -62,7 +62,7 @@ Keep it tidy: no walkthrough or one-time debug files. Paths below without a fold
 * Tests: from the `code` folder, `python -m unittest discover -s tests` (about 100 tests, all offline). Run before every commit.
 
 ## Running it
-* GitHub Actions `Check career pages` (`.github/workflows/check-jobs.yml`): every 15 min, skips Workday and PSU.
+* GitHub Actions `Check career pages` (`.github/workflows/check-jobs.yml`): set to every 15 min, skips Workday and PSU.
   Secrets `SUPABASE_URL`, `SUPABASE_SECRET_KEY` are set on the repo. Repo is public (free minutes).
 * King's PC: `run_workday.bat` (ONLY_ATS=workday,psu) every 30 min via Windows Task Scheduler (35 Workday
   companies took ~18 min; battery power allowed since 4 Dec 2026, and re-creating the task with the command below resets that), started HIDDEN through `run_workday_hidden.vbs` (a visible window got closed and killed runs):
@@ -89,9 +89,11 @@ Tables `companies` (ats_type, ats_slug, careers_url, fetch_filter, active, last_
   jobs without a date are kept.
 
 ## Status (4 Dec 2026)
-120 companies in the database. 67 active: 35 Workday and 15 PSU (checked from the PC), 17 others (GitHub).
-53 have active=false (Amazon, Google, Wipro, HCLTech, Deloitte, EY, AMD, Arm, Synopsys, LTIMindtree...) because
-GitHub still has the old fetchers.py. After King uploads the new code: `update companies set active = true where active = false;`
+120 companies in the database, all active: 35 Workday and 15 PSU (checked from the PC), 70 others (GitHub).
+GitHub has the new code since 4 Dec 2026.
+To upload: copy the changed files (never `.env`) into `downloads/my-first-job-backend` (a clone), then commit and
+push with GitHub Desktop.
+GitHub's own timer starts the check only about once a day; the cron-job.org timer (TODO.md) fixes that.
 
 ## Known problems
 * Workday answers 429 to GitHub's servers (works from King's PC). Need an always-on host whose IP
