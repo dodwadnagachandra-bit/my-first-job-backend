@@ -1,0 +1,101 @@
+name,group,url,http_status,final_url,system,hint
+Tata Consultancy Services (TCS),IT services,https://www.tcs.com/careers/india,403,https://www.tcs.com/careers/india,unknown,
+Infosys,IT services,https://www.infosys.com/careers.html,403,https://www.infosys.com/careers.html,unknown,
+Wipro,IT services,https://careers.wipro.com,200,https://careers.wipro.com/,unknown,
+HCLTech,IT services,https://www.hcltech.com/careers,200,https://careers.hcltech.com/,unknown,
+Accenture,IT services,https://www.accenture.com/in-en/careers,200,https://www.accenture.com/in-en/careers,workday,accenture.wd103.myworkdayjobs.com/AccentureCareers
+Cognizant,IT services,https://careers.cognizant.com,200,https://careers.cognizant.com/india-en/,unknown,
+Capgemini,IT services,https://www.capgemini.com/in-en/careers,200,https://www.capgemini.com/in-en/careers/,unknown,
+Tech Mahindra,IT services,https://careers.techmahindra.com,200,https://careers.techmahindra.com/,unknown,
+LTIMindtree,IT services,https://www.ltimindtree.com/careers,200,https://www.ltm.com/careers,unknown,
+Persistent Systems,IT services,https://www.persistent.com/careers,200,"https://validate.perfdrive.com/?ssa=37c97f19-fd90-411c-87b6-413b2887f084&ssb=33569249330&ssc=https%3A%2F%2Fwww.persistent.com%2Fcareers&ssi=ac89aea2-d452-4d17-bde2-29250afed60d&ssk=botmanager_support@radware.com&ssm=79051875702966176106771031106605&ssn=49dafb6044eb9fe3d52ad8ea367b26bee9874cebfe0c-2c7e-4064-9116fa&sso=b4f17e2d-02795aa737ccfc7946f13c61b7148e0b22aa8d360ee40c75&ssp=76522127651796090678179603627617288&ssq=78571165840374972267858403056191428319583&ssr=NC4yNDIuMTkzLjIzNg==&sst=Mozilla/5.0%20(Windows%20NT%2010.0;%20Win64;%20x64)%20AppleWebKit/537.36%20(KHTML,%20like%20Gecko)%20Chrome/124.0%20Safari/537.36&ssu=&ssv=&ssw=&ssx=eyJfX3V6bWYiOiI3ZjkwMDA0Y2ViZmUwYy0yYzdlLTQwNjQtOWUyZC0wMjc5NWFhNzM3Y2MxLTE3OTYwNTg0MDMyMzUwLTAwNTIyZTAzOWJkNmYxYjU3MGIxMCJ9",unknown,
+Mphasis,IT services,https://careers.mphasis.com,200,https://careers.mphasis.com/home.html,unknown,
+Hexaware Technologies,IT services,https://hexaware.com/careers,202,https://hexaware.com/careers,unknown,
+UST,IT services,https://www.ust.com/en/careers,200,https://www.ust.com/en/careers,unknown,
+DXC Technology,IT services,https://careers.dxc.com,200,https://careers.dxc.com/,unknown,
+IBM,IT services,https://www.ibm.com/careers,200,https://www.ibm.com/careers,unknown,
+Deloitte,IT services,https://www.deloitte.com/in/en/careers.html,200,https://www.deloitte.com/in/en/careers.html,unknown,
+EY,IT services,https://www.ey.com/en_in/careers,200,https://www.ey.com/en_in/careers,unknown,
+KPMG,IT services,https://kpmg.com/in/en/home/careers.html,200,https://kpmg.com/in/en/careers.html,oracle-cloud,ejgk.fa.em2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_3
+PwC India,IT services,https://www.pwc.in/careers.html,403,https://www.pwc.in/careers.html,unknown,
+Oracle,IT services,https://www.oracle.com/careers,200,https://www.oracle.com/careers/,unknown,
+Fujitsu,IT services,https://www.fujitsu.com/in/about/careers,429,https://global.fujitsu/en-apac,unknown,
+NTT DATA,IT services,https://www.nttdata.com/global/en/careers,200,https://careers.nttdata.com/global/en,workday,nttglobaldatacenters.wd501.myworkdayjobs.com/External
+Genpact,IT services,https://www.genpact.com/careers,200,https://www.genpact.com/careers,workday,genpact.wd108.myworkdayjobs.com/External_Careers
+Birlasoft,IT services,https://www.birlasoft.com/careers,200,https://www.birlasoft.com/careers,unknown,
+Zensar Technologies,IT services,https://www.zensar.com/careers,200,https://www.zensar.com/careers,oracle-cloud,fa-etvl-saasfaprod1.fa.ocs.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1
+Qualcomm,Semiconductor,https://careers.qualcomm.com,200,https://careers.qualcomm.com/careers,eightfold,vs-errors.eightfold.ai
+Intel,Semiconductor,https://jobs.intel.com,403,https://corpredirect.intel.com/Redirector/404Redirector.aspx?404;https://jobs.intel.com/,unknown,
+NVIDIA,Semiconductor,https://www.nvidia.com/en-us/about-nvidia/careers,200,https://www.nvidia.com/en-us/about-nvidia/careers/,unknown,
+AMD,Semiconductor,https://careers.amd.com,200,https://careers.amd.com/careers-home/jobs,icims,internal-amd.icims.com
+Texas Instruments,Semiconductor,https://careers.ti.com,200,https://careers.ti.com/en/sites/CX,oracle-cloud,edbz.fa.us2.oraclecloud.com
+Synopsys,Semiconductor,https://careers.synopsys.com,200,https://careers.synopsys.com/,unknown,
+Cadence Design Systems,Semiconductor,https://www.cadence.com/en_US/home/company/careers.html,403,https://www.cadence.com/en_US/home/company/careers.html,unknown,
+NXP Semiconductors,Semiconductor,https://www.nxp.com/company/about-nxp/careers:CAREERS,404,https://www.nxp.com/company/about-nxp/careers:CAREERS,unknown,
+Infineon Technologies,Semiconductor,https://www.infineon.com/careers,200,https://www.infineon.com/careers,unknown,
+Micron Technology,Semiconductor,https://micron.com/careers,200,https://www.micron.com/about/careers,eightfold,micron.eightfold.ai
+Broadcom,Semiconductor,https://www.broadcom.com/company/careers,200,https://www.broadcom.com/company/careers,unknown,
+Marvell,Semiconductor,https://www.marvell.com/company/careers.html,200,https://www.marvell.com/company/careers.html,workday,marvell.wd1.myworkdayjobs.com/MarvellCareers
+Analog Devices,Semiconductor,https://www.analog.com/en/about-adi/careers.html,error,,unreachable,ReadTimeout
+STMicroelectronics,Semiconductor,https://www.st.com/content/st_com/en/about/careers.html,error,,unreachable,ReadTimeout
+Renesas Electronics,Semiconductor,https://jobs.renesas.com,200,https://jobs.renesas.com/,smartrecruiters,RenesasElectronics
+MediaTek,Semiconductor,https://careers.mediatek.com,200,https://careers.mediatek.com/en,unknown,
+Arm,Semiconductor,https://careers.arm.com,200,https://careers.arm.com/,icims,earlycareers-arm.icims.com
+Samsung Semiconductor,Semiconductor,https://semiconductor.samsung.com/about-us/careers,200,https://semiconductor.samsung.com/about-us/careers/,unknown,
+GlobalFoundries,Semiconductor,https://gf.com/about-us/careers,200,https://gf.com/careers/,unknown,
+onsemi,Semiconductor,https://www.onsemi.com/careers,200,https://www.onsemi.com/careers,oracle-cloud,hctz.fa.us2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1001
+Applied Materials,Semiconductor,https://www.appliedmaterials.com/us/en/careers.html,403,https://www.appliedmaterials.com/us/en/careers.html,unknown,
+Lam Research,Semiconductor,https://www.lamresearch.com/careers,200,https://www.lamresearch.com/careers/careers-overview/?utm_source=vanity&utm_campaign=lam_careers_vanity&utm_medium=vanity&utm_content=careers_vanity,eightfold,lamresearch.eightfold.ai
+Teradyne,Semiconductor,https://www.teradyne.com/careers,403,https://www.teradyne.com/careers,unknown,
+Tessolve,Semiconductor,https://www.tessolve.com/careers,403,https://www.tessolve.com/careers,unknown,
+eInfochips (Arrow),Semiconductor,https://www.einfochips.com/careers,403,https://www.einfochips.com/careers,unknown,
+MosChip Technologies,Semiconductor,https://moschip.com/careers,200,https://moschip.com/careers/,unknown,
+Mirafra Technologies,Semiconductor,https://mirafra.com/career,200,https://mirafra.com/career/,unknown,
+Bosch,Embedded and automotive,https://www.bosch.in/careers,200,https://www.bosch.in/careers/,unknown,
+Honeywell,Embedded and automotive,https://careers.honeywell.com,200,https://careers.honeywell.com/en/sites/Honeywell,oracle-cloud,ibqbjb.fa.ocs.oraclecloud.com
+Tata Elxsi,Embedded and automotive,https://www.tataelxsi.com/careers,200,https://www.tataelxsi.com/careers,unknown,
+L&T Technology Services (LTTS),Embedded and automotive,https://www.ltts.com/careers,200,https://www.ltts.com/careers,unknown,
+Cyient,Embedded and automotive,https://www.cyient.com/careers,200,https://www.cyient.com/careers,unknown,
+Quest Global,Embedded and automotive,https://www.quest-global.com/careers,200,https://careers.quest-global.com/global/en,phenom,phenompeople
+KPIT Technologies,Embedded and automotive,https://www.kpit.com/careers,200,https://www.kpit.com/careers-overview/,unknown,
+Continental,Embedded and automotive,https://www.continental.com/en/career,200,https://www.continental.com/en/career/,unknown,
+Aptiv,Embedded and automotive,https://www.aptiv.com/en/careers,200,https://www.aptiv.com/en/jobs,unknown,
+Valeo,Embedded and automotive,https://www.valeo.com/en/careers,200,https://www.valeo.com/en/careers/,workday,valeo.wd3.myworkdayjobs.com/en-EN/valeo_jobs
+ZF Group,Embedded and automotive,https://jobs.zf.com,200,https://jobs.zf.com/,successfactors,career5.successfactors.eu
+Tata Technologies,Embedded and automotive,https://www.tatatechnologies.com/careers,200,https://www.tatatechnologies.com/us/careers/,unknown,
+Expleo,Embedded and automotive,https://expleo.com/global/en/careers,200,https://expleo.com/global/en/,unknown,
+AXISCADES,Embedded and automotive,https://www.axiscades.com/careers,404,https://www.axiscades.com/careers,unknown,
+Wabtec,Embedded and automotive,https://www.wabteccorp.com/careers,200,https://careers.wabtec.com,smartrecruiters,my-applications
+Siemens,Embedded and automotive,https://jobs.siemens.com,200,https://jobs.siemens.com/en_US/externaljobs,unknown,
+GE Aerospace,Embedded and automotive,https://careers.geaerospace.com,200,https://careers.geaerospace.com/global/en,phenom,phenompeople
+Emerson,Embedded and automotive,https://www.emerson.com/en-us/careers,200,https://www.emerson.com/en/corporate/careers,oracle-cloud,hdjq.fa.us2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1
+Renault Group,Embedded and automotive,https://www.renaultgroup.com/en/talents,404,https://www.renaultgroup.com/en/talents/,unknown,
+Mercedes-Benz R&D India,Embedded and automotive,https://group.mercedes-benz.com/careers,200,https://group.mercedes-benz.com/careers/,taleo,tas-daimler.taleo.net
+Ather Energy,Embedded and automotive,https://www.atherenergy.com/careers,403,https://careers.atherenergy.com/,unknown,
+Ola Electric,Embedded and automotive,https://www.olaelectric.com/careers,200,https://www.olaelectric.com/careers,unknown,
+Logitech,Embedded and automotive,https://jobs.jobvite.com/logitech,200,https://www.jobvite.com/support/job-seeker-support?invalid=1,unknown,
+Signalchip,Startup,https://www.signalchip.com/job-openings,200,https://www.signalchip.com/job-openings/,unknown,
+BigEndian Semiconductors,Startup,https://bigendian.com,200,https://bigendian.com/,unknown,
+Sourcechip Technologies,Startup,https://www.sourcechip.in/careers.html,200,https://www.sourcechip.in/careers.html,unknown,
+Morphing Machines,Startup,https://www.morphingmachines.com,200,https://www.morphing.in/,unknown,
+InCore Semiconductors,Startup,https://www.incoresemi.com,200,https://incoresemi.com/,zoho-recruit,zohorecruit.com
+Sankhya Technologies,Startup,https://www.sankhya.com,200,https://www.sankhya.com/,unknown,
+Mindgrove Technologies,Startup,https://mindgrove.co,200,https://mindgrove.co/,unknown,
+Astrome Technologies,Startup,https://astrome.co,200,https://astrome.co/,unknown,
+Agnikul Cosmos,Startup,https://agnikul.in/careers,200,https://agnikul.in/careers/,unknown,
+Skyroot Aerospace,Startup,https://skyroot.in/careers,200,https://www.skyroot.in/careers,zoho-recruit,zohorecruit.in
+Bellatrix Aerospace,Startup,https://bellatrixaerospace.com/careers,404,https://bellatrixaerospace.com/careers,unknown,
+ideaForge,Startup,https://ideaforgetech.com/careers,200,https://ideaforgetech.com/careers,unknown,
+Tonbo Imaging,Startup,https://tonboimaging.com/careers,200,https://tonboimaging.com/defense/careers/,unknown,
+Raptee.HV,Startup,https://rapteehv.com,200,https://www.rapteehv.com,keka,raptee.keka.com
+CynLr,Startup,https://cynlr.com,200,https://www.cynlr.com/,unknown,
+Ati Motors,Startup,https://atimotors.com,200,https://www.atirobotics.ai/,unknown,
+Addverb,Startup,https://addverb.com/careers,200,https://careers.addverb.com/,unknown,
+Peppermint Robotics,Startup,https://www.peppermintrobotics.com,200,https://www.peppermintrobotics.com/north-america,unknown,
+Netrasemi,Startup,https://netrasemi.com,200,https://netrasemi.com/,unknown,
+Sensesemi Technologies,Startup,https://sensesemi.com,200,https://sensesemi.com/,unknown,
+Ineda Systems,Startup,https://www.inedasystems.com,200,https://inedasystems.com/,unknown,
+SFO Technologies,Startup,https://www.sfo.com/careers,error,,unreachable,SSLError
+Detect Technologies,Startup,https://detecttechnologies.com/careers,200,https://detecttechnologies.com/careers,unknown,
+Vecmocon,Startup,https://www.vecmocon.com,200,https://vecmocon.com/,keka,vecmocon.keka.com
+Euler Motors,Startup,https://www.eulermotors.com/careers,403,https://www.eulermotors.com/careers/,unknown,

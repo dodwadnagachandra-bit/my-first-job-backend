@@ -1,0 +1,23 @@
+insert into companies (name, ats_type, ats_slug, careers_url, fetch_filter) values
+  ('Qualcomm',          'eightfold',       'careers.qualcomm.com/qualcomm.com',        'https://careers.qualcomm.com/careers',                 'India'),
+  ('NVIDIA',            'eightfold',       'nvidia.eightfold.ai/nvidia.com',           'https://nvidia.eightfold.ai/careers',                  'India'),
+  ('Micron Technology', 'eightfold',       'micron.eightfold.ai/micron.com',           'https://micron.eightfold.ai/careers',                  'India'),
+  ('Lam Research',      'eightfold',       'lamresearch.eightfold.ai/lamresearch.com', 'https://lamresearch.eightfold.ai/careers',             'India'),
+  ('Texas Instruments', 'oraclecloud',     'edbz.fa.us2.oraclecloud.com/CX',           'https://careers.ti.com/en/sites/CX',                   'India'),
+  ('Honeywell',         'oraclecloud',     'ibqbjb.fa.ocs.oraclecloud.com/Honeywell',  'https://careers.honeywell.com/en/sites/Honeywell',     'India'),
+  ('Renesas Electronics','smartrecruiters','RenesasElectronics',                       'https://jobs.smartrecruiters.com/RenesasElectronics',  'in'),
+  ('onsemi',            'oraclecloud',     'hctz.fa.us2.oraclecloud.com/CX_1001',      'https://www.onsemi.com/careers',                       'India'),
+  ('Emerson',           'oraclecloud',     'hdjq.fa.us2.oraclecloud.com/CX_1',         'https://www.emerson.com/en/corporate/careers',         'India'),
+  ('KPMG India',        'oraclecloud',     'ejgk.fa.em2.oraclecloud.com/CX_3',         'https://kpmg.com/in/en/careers.html',                  'India'),
+  ('Zensar Technologies','oraclecloud',    'fa-etvl-saasfaprod1.fa.ocs.oraclecloud.com/CX_1', 'https://www.zensar.com/careers',                'India'),
+  -- Workday companies: GitHub is refused, so these are checked from the PC (run_workday.bat).
+  ('Accenture',         'workday',         'accenture/wd103/AccentureCareers',         'https://www.accenture.com/in-en/careers',              'India'),
+  ('Intel',             'workday',         'intel/wd1/External',                       'https://jobs.intel.com',                               'India'),
+  ('Genpact',           'workday',         'genpact/wd108/External_Careers',           'https://www.genpact.com/careers',                      'India'),
+  ('Marvell',           'workday',         'marvell/wd1/MarvellCareers',               'https://www.marvell.com/company/careers.html',         'India'),
+  ('Valeo',             'workday',         'valeo/wd3/valeo_jobs',                     'https://www.valeo.com/en/careers',                     'India')
+on conflict (ats_type, ats_slug) do nothing;
+-- 64 more companies (Amazon, Google, Wipro, HCLTech, Capgemini, Swiggy, Paytm, Cisco, Citi...) are in
+-- migration_step6.sql, which also adds the ashby / amazon / google / successfactors reader names.
+-- 40 more (25 companies and 15 PSUs) are in migration_step7.sql, which also adds the newer reader names.
+-- Workday companies answer "429 Too Many Requests" to GitHub's servers, so the PC checks them.
