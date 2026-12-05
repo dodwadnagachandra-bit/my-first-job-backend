@@ -51,7 +51,8 @@ Keep it tidy: no walkthrough or one-time debug files. Paths below without a fold
   `downloads/psu`, reads last date, posts, qualification and age limit by fixed rules (no AI) into `jobs.details` and
   `jobs.last_date`. Closed notices are stored but not notified. PSUs run after Workday, 5 minutes in total per run.
 * `watcher/detector.py`: compare previous vs fetched jobs -> new / closed. First check of a company
-  stores jobs WITHOUT notifying. An empty feed is not treated as "everything closed".
+  stores jobs WITHOUT notifying. An empty feed is not treated as "everything closed". An `unverified` job (Workday
+  "N Locations" job whose page was not read) is never stored or notified, only keeps a stored one open.
 * `watcher/checker.py`: `run_all` loops active companies; `ONLY_ATS` / `SKIP_ATS` env vars choose systems.
 * `watcher/repository.py`: Supabase access. `watcher/config.py`: reads `.env`.
 * `run_once.py`: one full check. `check_feed.py <ats_type> <slug> [filter] [days]`: test one company.
@@ -92,7 +93,8 @@ Tables `companies` (ats_type, ats_slug, careers_url, fetch_filter, active, last_
 120 companies in the database, all active: 35 Workday and 15 PSU (checked from the PC), 70 others (GitHub).
 GitHub has the new code since 4 Dec 2026.
 To upload: copy the changed files (never `.env`) into `downloads/my-first-job-backend` (a clone), then commit and
-push with GitHub Desktop.
+push with GitHub Desktop. Or Claude uploads them itself through Claude in Chrome (Brave, extension installed 5 Dec 2026):
+github.com `.../upload/main/<folder>` page, one commit per folder; wait for "Processing your files" to finish before moving on.
 GitHub's own timer starts the check only about once a day; the cron-job.org timer (TODO.md) fixes that.
 
 ## Known problems
