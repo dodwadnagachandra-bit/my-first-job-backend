@@ -13,14 +13,17 @@ def check_company(company, repo, fetch=fetch_jobs, max_age_days=DEFAULT_MAX_AGE_
     """stop_at (time.monotonic) is when a government company must stop opening notices."""
     now = now or datetime.now(timezone.utc)
     cutoff = now - timedelta(days=max_age_days)
-    raw = fetch(company["ats_type"], company["ats_slug"], company.get("fetch_filter"), cutoff)
-    fetched = filter_recent(raw, max_age_days, now)
     is_psu = company["ats_type"] == "psu"
     if is_psu:
         stored = repo.get_notices(company["id"])
         previous_ids = {notice_id for notice_id, row in stored.items() if row["is_open"]}
     else:
         previous_ids = repo.get_open_job_ids(company["id"])
+    args = (company["ats_type"], company["ats_slug"], company.get("fetch_filter"), cutoff)
+    if company["ats_type"] == "workday":
+        args += (previous_ids,)  # Workday skips the job pages of jobs it already stored
+    raw = fetch(*args)
+    fetched = filter_recent(raw, max_age_days, now)
     is_first_check = company["last_checked_at"] is None
 
     # An empty list of RECENT jobs is normal (old jobs age out). Only a completely empty feed is suspicious.

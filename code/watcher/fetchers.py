@@ -1,4 +1,5 @@
 import json
+import logging
 import re
 import time
 from datetime import datetime, timedelta, timezone
@@ -12,6 +13,8 @@ import requests
 
 from .models import Job
 from .psu import fetch_psu
+
+log = logging.getLogger("watcher")
 
 TIMEOUT_SECONDS = 15
 DEFAULT_MAX_AGE_DAYS = 2
@@ -44,8 +47,8 @@ def _request_with_retry(send):
     return response
 
 
-def _get_json(url):
-    response = _request_with_retry(lambda: requests.get(url, headers=HEADERS, timeout=TIMEOUT_SECONDS))
+def _get_json(url, headers=None):
+    response = _request_with_retry(lambda: requests.get(url, headers=headers or HEADERS, timeout=TIMEOUT_SECONDS))
     return response.json()
 
 
@@ -165,12 +168,18 @@ def _workday_posted_at(text):
 
 
 INDIA_PLACES = re.compile(
-    r"india(?!napolis)|\bind\b|bengaluru|bangalore|hyderabad|pune|mumbai|chennai|gurugram|gurgaon|noida|delhi|"
+    # 'india(?!na)' so the US places 'Indiana' and 'Indianapolis' do not count as India
+    r"india(?!na)|\bind\b|bengaluru|bangalore|hyderabad|pune|mumbai|chennai|gurugram|gurgaon|noida|delhi|"
     r"kolkata|ahmedabad|kochi|cochin|jaipur|coimbatore|mysuru|mysore|thiruvananthapuram|trivandrum|vadodara|"
     r"nagpur|indore|bhubaneswar|chandigarh|mohali|lucknow|visakhapatnam|vizag|gandhinagar|surat|madurai|"
-    r"\d+\s+locations",  # 'Cisco: 50 Locations' may include India, so keep it
+    # Arrow-style codes 'IN-KA-Mangalore' (country-state-city). Case-sensitive, so 'US-IN-Indiana' does not match;
+    # not after a letter or '-' ('US-IN-FW-Fort Wayne'), and not 'IN-US-' (Indiana, 'Fort Wayne, IN-US-46801')
+    r"(?-i:(?<![\w-])IN-(?!US-)[A-Z]{2}-)",
     re.IGNORECASE,
 )
+# Workday shows 'Cisco: 50 Locations' instead of the places; the job's own page lists them.
+WORKDAY_MANY_PLACES = re.compile(r"^\s*\d+\s+locations?\s*$", re.IGNORECASE)
+WORKDAY_MAX_DETAILS = 50  # at most this many job pages per company per run, so a big company cannot flood the site
 
 
 def _workday_city_from_path(path):
@@ -182,16 +191,46 @@ def _workday_city_from_path(path):
     return ""
 
 
-def fetch_workday(slug, fetch_filter=None, cutoff=None):
+def _workday_india_places(detail_url, headers):
+    """Read one Workday job page and return its Indian places, e.g. ['Bengaluru, India'].
+
+    Returns [] when none of its places is in India, or None when the page could not be read.
+    """
+    time.sleep(PAGE_DELAY_SECONDS)
+    try:
+        info = _get_json(detail_url, headers=headers).get("jobPostingInfo") or {}
+        places = [info.get("location")] + list(info.get("additionalLocations") or [])
+        country = info.get("country")
+        country = country.get("descriptor") if isinstance(country, dict) else country
+    except (requests.RequestException, ValueError, AttributeError, TypeError) as error:
+        log.warning("Workday job page unreadable: %s (%s). Keeping this and the other unchecked "
+                    "multi-location jobs of this company without opening more job pages", detail_url, error)
+        return None
+    # dict.fromkeys drops repeated places but keeps their order
+    matches = list(dict.fromkeys(p for p in places if isinstance(p, str) and INDIA_PLACES.search(p)))
+    if not matches and isinstance(country, str) and INDIA_PLACES.search(country):
+        matches = [country]
+    return matches
+
+
+def fetch_workday(slug, fetch_filter=None, cutoff=None, known_ids=None):
     """slug looks like 'qualcomm/wd12/External' = tenant/server/site.
 
     fetch_filter is Workday's search text. Its search is loose ('India' also finds 'Indianapolis'),
     so when the filter is 'India' we also drop jobs whose location is clearly not in India.
+    A job shown as 'N Locations' is checked on its own page (only if it is recent enough to be kept and is not in
+    known_ids, the ids already stored as open). One that could not be checked is returned with unverified=True.
     """
     india_only = (fetch_filter or "").strip().lower() == "india"
+    known_ids = known_ids or set()
+    if cutoff is None:
+        cutoff = datetime.now(timezone.utc) - timedelta(days=DEFAULT_MAX_AGE_DAYS)
+    details_read = 0
+    details_stopped = False  # True after a job page fails or WORKDAY_MAX_DETAILS is reached
     tenant, server, site = slug.split("/")
     base = f"https://{tenant}.{server}.myworkdayjobs.com"
-    api = f"{base}/wday/cxs/{tenant}/{site}/jobs"
+    site_api = f"{base}/wday/cxs/{tenant}/{site}"
+    api = f"{site_api}/jobs"
     headers = {**BROWSER_HEADERS, "Origin": base, "Referer": f"{base}/{site}"}
     jobs = []
     offset = 0
@@ -215,7 +254,31 @@ def fetch_workday(slug, fetch_filter=None, cutoff=None):
             # Some companies (Accenture) leave the location blank, but the link still names the city:
             # '/job/Chicago-Accenture-Tower-Corp/Title_R123'. Use that city for the India check.
             place = location or _workday_city_from_path(path)
-            if india_only and place and not INDIA_PLACES.search(place):
+            posted_at = _workday_posted_at(item.get("postedOn"))
+            unverified = False  # True when an 'N Locations' job is kept without reading its page
+            if india_only and place and WORKDAY_MANY_PLACES.match(place):
+                posted = parse_posted(posted_at)
+                if path in known_ids:
+                    pass  # already stored, so it was checked before; its places do not change
+                elif posted is not None and posted < cutoff:
+                    unverified = True  # too old: filter_recent drops it anyway, so do not spend a request on it
+                elif details_stopped:
+                    unverified = True  # a job page failed or the limit was reached: keep the job unchecked
+                elif details_read >= WORKDAY_MAX_DETAILS:
+                    details_stopped = unverified = True
+                    log.warning("Workday %s: over %d multi-location jobs; keeping the rest unchecked",
+                                slug, WORKDAY_MAX_DETAILS)
+                else:
+                    details_read += 1
+                    india = _workday_india_places(f"{site_api}{path}", headers)  # the job's own page
+                    if india is None:
+                        # the site is failing or limiting us; do not keep asking
+                        details_stopped = unverified = True
+                    elif not india:
+                        continue  # none of its places is in India
+                    else:
+                        place = "; ".join(india)  # store the Indian places instead of 'N Locations'
+            elif india_only and place and not INDIA_PLACES.search(place):
                 continue
             jobs.append(
                 Job(
@@ -223,7 +286,8 @@ def fetch_workday(slug, fetch_filter=None, cutoff=None):
                     title=item.get("title", ""),
                     location=place,  # the city from the link when Workday gave no location
                     url=f"{base}/{site}{path}",
-                    posted_at=_workday_posted_at(item.get("postedOn")),
+                    posted_at=posted_at,
+                    unverified=unverified,
                 )
             )
         offset += WORKDAY_PAGE_SIZE
@@ -773,7 +837,10 @@ FETCHERS = {
 }
 
 
-def fetch_jobs(ats_type, slug, fetch_filter=None, cutoff=None):
+def fetch_jobs(ats_type, slug, fetch_filter=None, cutoff=None, known_ids=None):
+    """known_ids (ids already stored as open) is used only by Workday, to skip job pages it has read before."""
     if ats_type not in FETCHERS:
         raise ValueError(f"Unsupported ATS type: {ats_type}")
+    if ats_type == "workday":
+        return fetch_workday(slug, fetch_filter, cutoff, known_ids)
     return FETCHERS[ats_type](slug, fetch_filter, cutoff)
