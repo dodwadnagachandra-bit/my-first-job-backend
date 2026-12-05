@@ -1,5 +1,6 @@
 import os
 import unittest
+from dataclasses import replace
 from unittest.mock import patch
 from datetime import datetime, timezone
 
@@ -90,6 +91,36 @@ class CheckerTests(unittest.TestCase):
         self.assertEqual(summary["failed"], 1)
         self.assertEqual(summary["checked"], 1)
         self.assertIsNone(bad["last_checked_at"])
+
+    def test_unverified_workday_jobs_never_alert_and_stored_ones_stay_open(self):
+        company = dict(make_company(), ats_type="workday", ats_slug="acme/wd1/External")
+        repo = FakeRepository([company])
+        calls = []
+
+        def fetch(ats_type, slug, fetch_filter=None, cutoff=None, known_ids=None):
+            calls.append(set(known_ids))
+            return feed
+
+        feed = [make_job("1"), replace(make_job("9"), unverified=True)]
+        check_company(company, repo, fetch=fetch)  # first check: stores job 1 only
+        self.assertEqual(repo.get_open_job_ids("c1"), {"1"})
+
+        feed = [replace(make_job("1"), unverified=True), replace(make_job("9"), unverified=True)]
+        result = check_company(company, repo, fetch=fetch)  # e.g. Workday's job pages failed this run
+        self.assertEqual(result.to_notify, [])
+        self.assertEqual(result.closed_ids, set())
+        self.assertEqual(repo.get_open_job_ids("c1"), {"1"})
+        self.assertEqual(calls, [set(), {"1"}])  # Workday is told which jobs are already stored
+
+        feed = [make_job("1"), make_job("9")]  # next run job 9's page was read and it is in India
+        result = check_company(company, repo, fetch=fetch)
+        self.assertEqual([j.external_id for j in result.to_notify], ["9"])
+
+    def test_other_readers_are_called_with_four_arguments(self):
+        company = make_company()
+        repo = FakeRepository([company])
+        result = check_company(company, repo, fetch=lambda t, s, f=None, c=None: [make_job("1")])
+        self.assertTrue(result.is_baseline)
 
 
 class WindowTests(unittest.TestCase):

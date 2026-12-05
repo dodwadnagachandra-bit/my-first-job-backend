@@ -1,5 +1,6 @@
 import unittest
-from datetime import datetime, timezone
+from dataclasses import replace
+from datetime import datetime, timedelta, timezone
 from unittest.mock import MagicMock, patch
 
 from watcher import fetchers
@@ -148,12 +149,142 @@ class FetcherTests(unittest.TestCase):
     def test_workday_india_search_drops_places_outside_india(self):
         def posting(i, place):
             return {"title": f"Job {i}", "externalPath": f"/job/{i}", "locationsText": place}
-        page = {"total": 5, "jobPostings": [posting(1, "Bangalore,IND"), posting(2, "7551 W Morris St, Indianapolis"),
+        page = {"total": 6, "jobPostings": [posting(1, "Bangalore,IND"), posting(2, "7551 W Morris St, Indianapolis"),
                                             posting(3, "Fort Wayne, IN"), posting(4, "12 Locations"),
-                                            posting(5, "CORK 01")]}
-        with patch.object(fetchers, "_post_json", side_effect=[page]):
+                                            posting(5, "CORK 01"), posting(6, "US-IN-Indiana (Remote Employees)")]}
+        detail = {"jobPostingInfo": {"location": "Pune, India", "additionalLocations": []}}
+        with patch.object(fetchers, "_post_json", side_effect=[page]), \
+             patch.object(fetchers, "_get_json", return_value=detail):
             jobs = fetchers.fetch_jobs("workday", "acme/wd1/External", "India")
         self.assertEqual([j.title for j in jobs], ["Job 1", "Job 4"])
+
+    def _multi_location_page(self, posted_on="Posted Today"):
+        item = {"title": "Technical Engineer", "locationsText": "52 Locations", "postedOn": posted_on,
+                "externalPath": "/job/US-GA-Georgia-Remote-Employees/Technical-Engineer_R250211-1"}
+        return {"total": 1, "jobPostings": [item]}
+
+    def test_workday_multi_location_job_without_india_is_dropped(self):
+        detail = {"jobPostingInfo": {"location": "US-GA-Georgia (Remote Employees)",
+                                     "additionalLocations": ["US-IN-Indiana (Remote Employees)",
+                                                             "US-TX-Texas (Remote Employees)"],
+                                     "country": {"descriptor": "United States of America"}}}
+        with patch.object(fetchers, "_post_json", side_effect=[self._multi_location_page()]), \
+             patch.object(fetchers, "_get_json", return_value=detail) as get:
+            jobs = fetchers.fetch_jobs("workday", "arrow/wd1/AC", "India")
+        self.assertEqual(jobs, [])
+        self.assertEqual(get.call_args.args[0], "https://arrow.wd1.myworkdayjobs.com/wday/cxs/arrow/AC"
+                                                "/job/US-GA-Georgia-Remote-Employees/Technical-Engineer_R250211-1")
+        self.assertIn("Origin", get.call_args.kwargs["headers"])
+
+    def test_workday_multi_location_job_with_an_indian_place_is_kept(self):
+        detail = {"jobPostingInfo": {"location": "San Jose, California, US",
+                                     "additionalLocations": ["Bangalore, India", "Austin, Texas, US",
+                                                             "Hyderabad, India"]}}
+        with patch.object(fetchers, "_post_json", side_effect=[self._multi_location_page()]), \
+             patch.object(fetchers, "_get_json", return_value=detail):
+            jobs = fetchers.fetch_jobs("workday", "cisco/wd5/Cisco_Careers", "India")
+        self.assertEqual(len(jobs), 1)
+        self.assertEqual(jobs[0].location, "Bangalore, India; Hyderabad, India")
+        self.assertFalse(jobs[0].unverified)
+
+    def test_workday_multi_location_job_in_india_by_country_is_kept(self):
+        detail = {"jobPostingInfo": {"location": "Remote", "country": {"descriptor": "India"}}}
+        with patch.object(fetchers, "_post_json", side_effect=[self._multi_location_page()]), \
+             patch.object(fetchers, "_get_json", return_value=detail):
+            jobs = fetchers.fetch_jobs("workday", "acme/wd1/External", "India")
+        self.assertEqual([j.location for j in jobs], ["India"])
+
+    def test_workday_multi_location_job_is_kept_when_its_page_fails(self):
+        with patch.object(fetchers, "_post_json", side_effect=[self._multi_location_page()]), \
+             patch.object(fetchers, "_get_json", side_effect=fetchers.requests.ConnectionError("down")), \
+             self.assertLogs("watcher", level="WARNING") as logs:
+            jobs = fetchers.fetch_jobs("workday", "acme/wd1/External", "India")
+        self.assertEqual([j.location for j in jobs], ["52 Locations"])
+        self.assertTrue(jobs[0].unverified)
+        self.assertIn("unreadable", logs.output[0])
+
+    def test_workday_stops_opening_job_pages_after_one_fails(self):
+        item = {"title": "T", "locationsText": "3 Locations", "postedOn": "Posted Today"}
+        page = {"total": 3, "jobPostings": [dict(item, externalPath=f"/job/x/T_{i}") for i in range(3)]}
+        with patch.object(fetchers, "_post_json", side_effect=[page]), \
+             patch.object(fetchers, "_get_json", side_effect=fetchers.requests.Timeout("slow")) as get, \
+             self.assertLogs("watcher", level="WARNING") as logs:
+            jobs = fetchers.fetch_jobs("workday", "acme/wd1/External", "India")
+        self.assertEqual(get.call_count, 1)
+        self.assertEqual(len(jobs), 3)
+        self.assertTrue(all(j.unverified for j in jobs))
+        self.assertEqual(len(logs.output), 1)
+
+    def test_workday_does_not_reopen_pages_of_stored_jobs(self):
+        item = {"title": "T", "locationsText": "3 Locations", "postedOn": "Posted Today"}
+        page = {"total": 2, "jobPostings": [dict(item, externalPath=f"/job/x/T_{i}") for i in range(2)]}
+        detail = {"jobPostingInfo": {"location": "Pune, India"}}
+        with patch.object(fetchers, "_post_json", side_effect=[page]), \
+             patch.object(fetchers, "_get_json", return_value=detail) as get:
+            jobs = fetchers.fetch_jobs("workday", "acme/wd1/External", "India", None, {"/job/x/T_0"})
+        self.assertEqual(get.call_count, 1)  # only the job that is not stored yet
+        self.assertIn("T_1", get.call_args.args[0])
+        self.assertEqual([(j.location, j.unverified) for j in jobs], [("3 Locations", False), ("Pune, India", False)])
+
+    def test_workday_job_page_with_odd_country_and_repeated_places(self):
+        detail = {"jobPostingInfo": {"location": "Pune, India",
+                                     "additionalLocations": ["Pune, India", "Chennai, India", "Pune, India"],
+                                     "country": "India"}}  # a plain string instead of {'descriptor': ...}
+        with patch.object(fetchers, "_post_json", side_effect=[self._multi_location_page()]), \
+             patch.object(fetchers, "_get_json", return_value=detail):
+            jobs = fetchers.fetch_jobs("workday", "acme/wd1/External", "India")
+        self.assertEqual([j.location for j in jobs], ["Pune, India; Chennai, India"])
+
+    def test_workday_job_page_is_retried_after_429(self):
+        limited = MagicMock(status_code=429, headers={"Retry-After": "2"})
+        ok = MagicMock(status_code=200, headers={})
+        ok.json.return_value = {"jobPostingInfo": {"location": "IN-KA-Mangalore"}}
+        with patch.object(fetchers, "_post_json", side_effect=[self._multi_location_page()]), \
+             patch.object(fetchers.requests, "get", side_effect=[limited, ok]) as get, \
+             patch.object(fetchers.time, "sleep") as sleep:
+            jobs = fetchers.fetch_jobs("workday", "acme/wd1/External", "India")
+        self.assertEqual(get.call_count, 2)
+        sleep.assert_any_call(2)
+        self.assertEqual([j.location for j in jobs], ["IN-KA-Mangalore"])
+
+    def test_india_places_reads_country_state_codes(self):
+        self.assertTrue(fetchers.INDIA_PLACES.search("IN-KA-Mangalore"))
+        self.assertTrue(fetchers.INDIA_PLACES.search("IN-MP-Indore, India-Vijaynagar"))
+        self.assertFalse(fetchers.INDIA_PLACES.search("US-IN-Indiana (Remote Employees)"))
+        self.assertFalse(fetchers.INDIA_PLACES.search("US-IN-Indianapolis"))
+        self.assertFalse(fetchers.INDIA_PLACES.search("join-us-today"))
+        self.assertFalse(fetchers.INDIA_PLACES.search("US-IN-FW-Fort Wayne"))
+        self.assertFalse(fetchers.INDIA_PLACES.search("Fort Wayne, IN-US-46801"))
+
+    def test_workday_old_multi_location_job_is_not_opened(self):
+        cutoff = datetime.now(timezone.utc) - timedelta(days=2)
+        with patch.object(fetchers, "_post_json", side_effect=[self._multi_location_page("Posted 30+ Days Ago")]), \
+             patch.object(fetchers, "_get_json") as get:
+            jobs = fetchers.fetch_jobs("workday", "acme/wd1/External", "India", cutoff)
+        get.assert_not_called()
+        self.assertTrue(jobs[0].unverified)
+        self.assertEqual(fetchers.filter_recent(jobs, 2), [])  # it is too old to be kept anyway
+
+    def test_workday_multi_location_pages_are_not_opened_without_india_filter(self):
+        with patch.object(fetchers, "_post_json", side_effect=[self._multi_location_page()]), \
+             patch.object(fetchers, "_get_json") as get:
+            jobs = fetchers.fetch_jobs("workday", "acme/wd1/External", None)
+        get.assert_not_called()
+        self.assertEqual(len(jobs), 1)
+        self.assertFalse(jobs[0].unverified)  # without the India filter there is nothing to verify
+
+    def test_workday_detail_pages_are_capped_per_run(self):
+        item = {"title": "T", "locationsText": "3 Locations", "postedOn": "Posted Today"}
+        page = {"total": 3, "jobPostings": [dict(item, externalPath=f"/job/x/T_{i}") for i in range(3)]}
+        detail = {"jobPostingInfo": {"location": "Austin, Texas, US"}}
+        with patch.object(fetchers, "_post_json", side_effect=[page]), \
+             patch.object(fetchers, "_get_json", return_value=detail) as get, \
+             patch.object(fetchers, "WORKDAY_MAX_DETAILS", 2), \
+             self.assertLogs("watcher", level="WARNING"):
+            jobs = fetchers.fetch_jobs("workday", "acme/wd1/External", "India")
+        self.assertEqual(get.call_count, 2)
+        self.assertEqual([j.external_id for j in jobs], ["/job/x/T_2"])  # the unchecked one is kept
+        self.assertTrue(jobs[0].unverified)
 
     def test_workday_blank_location_uses_city_from_link(self):
         def posting(i, path):
@@ -275,6 +406,24 @@ class DetectorTests(unittest.TestCase):
         result = compare({"1", "2"}, [], is_first_check=False)
         self.assertTrue(result.suspicious_empty)
         self.assertEqual(result.closed_ids, set())
+
+    def test_unverified_new_job_is_neither_stored_nor_notified(self):
+        unchecked = replace(make_job("2"), unverified=True)
+        result = compare({"1"}, [make_job("1"), unchecked, make_job("3")], is_first_check=False)
+        self.assertEqual([j.external_id for j in result.to_notify], ["3"])
+        self.assertEqual([j.external_id for j in result.to_store], ["3"])
+        self.assertEqual(result.closed_ids, set())
+
+    def test_unverified_stored_job_stays_open(self):
+        result = compare({"1", "2"}, [replace(make_job("1"), unverified=True)], is_first_check=False)
+        self.assertEqual(result.closed_ids, {"2"})  # job 1 is still in the feed
+        self.assertEqual(result.to_store, [])
+        self.assertFalse(result.suspicious_empty)
+
+    def test_first_check_does_not_store_unverified_jobs(self):
+        result = compare(set(), [make_job("1"), replace(make_job("2"), unverified=True)], is_first_check=True)
+        self.assertEqual([j.external_id for j in result.to_store], ["1"])
+        self.assertEqual(result.to_notify, [])
 
 
 if __name__ == "__main__":
