@@ -256,6 +256,13 @@ class FetcherTests(unittest.TestCase):
         self.assertFalse(fetchers.INDIA_PLACES.search("US-IN-FW-Fort Wayne"))
         self.assertFalse(fetchers.INDIA_PLACES.search("Fort Wayne, IN-US-46801"))
 
+    def test_india_places_does_not_take_indian_named_us_towns(self):
+        for place in ["India", "India-Vijaynagar", "Bangalore, India", "INDIA", "South India", "Remote - india"]:
+            self.assertTrue(fetchers.INDIA_PLACES.search(place), place)
+        for place in ["Indiana", "INDIANA", "Indianapolis", "Indian Harbour Beach, FL 2351", "Indian Trail, NC",
+                      "Indian Wells", "INDIAN WELLS"]:
+            self.assertFalse(fetchers.INDIA_PLACES.search(place), place)
+
     def test_workday_old_multi_location_job_is_not_opened(self):
         cutoff = datetime.now(timezone.utc) - timedelta(days=2)
         with patch.object(fetchers, "_post_json", side_effect=[self._multi_location_page("Posted 30+ Days Ago")]), \
