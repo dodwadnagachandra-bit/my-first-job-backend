@@ -168,8 +168,9 @@ def _workday_posted_at(text):
 
 
 INDIA_PLACES = re.compile(
-    # 'india(?!na)' so the US places 'Indiana' and 'Indianapolis' do not count as India
-    r"india(?!na)|\bind\b|bengaluru|bangalore|hyderabad|pune|mumbai|chennai|gurugram|gurgaon|noida|delhi|"
+    # 'india' not followed by a letter (IGNORECASE makes [a-z] cover capitals too), so the US places 'Indiana',
+    # 'Indianapolis', 'Indian Harbour Beach' and 'Indian Trail' do not count as India
+    r"india(?![a-z])|\bind\b|bengaluru|bangalore|hyderabad|pune|mumbai|chennai|gurugram|gurgaon|noida|delhi|"
     r"kolkata|ahmedabad|kochi|cochin|jaipur|coimbatore|mysuru|mysore|thiruvananthapuram|trivandrum|vadodara|"
     r"nagpur|indore|bhubaneswar|chandigarh|mohali|lucknow|visakhapatnam|vizag|gandhinagar|surat|madurai|"
     # Arrow-style codes 'IN-KA-Mangalore' (country-state-city). Case-sensitive, so 'US-IN-Indiana' does not match;
