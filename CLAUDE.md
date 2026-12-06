@@ -55,16 +55,21 @@ Keep it tidy: no walkthrough or one-time debug files. Paths below without a fold
   "N Locations" job whose page was not read) is never stored or notified, only keeps a stored one open.
 * `watcher/checker.py`: `run_all` loops active companies; `ONLY_ATS` / `SKIP_ATS` env vars choose systems.
 * `watcher/repository.py`: Supabase access. `watcher/config.py`: reads `.env`.
+* `watcher/notifier.py`: one digest email of the run's new jobs via the Resend HTTP API (called by `run_once.py`;
+  3 polite tries, never stops the run). If sending fails the jobs are already stored, so that alert is lost (logged).
 * `run_once.py`: one full check. `check_feed.py <ats_type> <slug> [filter] [days]`: test one company.
 * `probe_careers.py` + `data/career_links.csv`: detects which system each career page uses (run on GitHub).
 * `test_candidates.py` + `data/candidates.csv`: tries readers on real sites (run on GitHub, writes data/test_results.csv).
 * `database/`: `schema.sql`, `migration_step3.sql`, `migration_step5.sql`, `seed_companies.sql`, and
   `migration_step6.sql` (new reader names + 64 companies), `migration_step7.sql` (newer readers, 25 companies, 15 PSUs).
-* Tests: from the `code` folder, `python -m unittest discover -s tests` (about 100 tests, all offline). Run before every commit.
+* Tests: from the `code` folder, `python -m unittest discover -s tests` (about 140 tests, all offline). Run before every commit.
 
 ## Running it
 * GitHub Actions `Check career pages` (`.github/workflows/check-jobs.yml`): set to every 15 min, skips Workday and PSU.
   Secrets `SUPABASE_URL`, `SUPABASE_SECRET_KEY` are set on the repo. Repo is public (free minutes).
+* Email alerts: `RESEND_API_KEY` and `ALERT_EMAIL_TO` (commas for several) as repo secrets and in `.env`; optional
+  `ALERT_EMAIL_FROM` (default `onboarding@resend.dev`, which delivers only to the Resend account's own email).
+  Either one empty = alerts off. Resend free tier: 100 emails/day; one email per run, only when there are new jobs.
 * King's PC: `run_workday.bat` (ONLY_ATS=workday,psu) every 30 min via Windows Task Scheduler (35 Workday
   companies took ~18 min; battery power allowed since 4 Dec 2026, and re-creating the task with the command below resets that), started HIDDEN through `run_workday_hidden.vbs` (a visible window got closed and killed runs):
   `schtasks /Create /F /SC MINUTE /MO 30 /TN "MyFirstJob Workday" /TR "wscript.exe \"N:\My_project\My_First_Job\run_workday_hidden.vbs\""`.
@@ -95,7 +100,8 @@ GitHub has the new code since 4 Dec 2026.
 To upload: copy the changed files (never `.env`) into `downloads/my-first-job-backend` (a clone), then commit and
 push with GitHub Desktop. Or Claude uploads them itself through Claude in Chrome (Brave, extension installed 5 Dec 2026):
 github.com `.../upload/main/<folder>` page, one commit per folder; wait for "Processing your files" to finish before moving on.
-GitHub's own timer starts the check only about once a day; the cron-job.org timer (TODO.md) fixes that.
+GitHub's own timer starts the check only about once a day, so since 6 Dec 2026 a cron-job.org job ("My First Job check",
+every 15 min) starts it through workflow_dispatch with a fine-grained token `cron-job-trigger` (expires ~Dec 2027).
 
 ## Known problems
 * Workday answers 429 to GitHub's servers (works from King's PC). Need an always-on host whose IP
@@ -110,6 +116,8 @@ GitHub's own timer starts the check only about once a day; the cron-job.org time
 * Not covered yet (step 6): TCS and Infosys block us (403); Microsoft answers 429 (Eightfold at
   apply.careers.microsoft.com); no feed found yet for Flipkart, Zomato, Zepto, PhonePe, Zoho, IBM,
   Intuit, Atlassian, L&T, LTTS, Tech Mahindra, Walmart, Dell, Goldman Sachs, JPMorgan, Uber.
+* Email alerts: one email per run with new jobs (GitHub + PC runs separately). Resend free limit 100/day, 3,000/month.
+  If a send fails, the jobs are already stored, so that alert is lost (logged only).
 * Greenhouse gives `updated_at`, not the posting date, so its "last 2 days" includes edited old jobs.
 
 ## Next steps
