@@ -2,7 +2,8 @@ import logging
 import sys
 
 from watcher.checker import run_all
-from watcher.config import load_ats_filters, load_settings
+from watcher.config import load_ats_filters, load_email_settings, load_settings
+from watcher.notifier import send_digest
 from watcher.repository import create_repository
 
 
@@ -28,6 +29,14 @@ def main():
         print(f"  NEW: {company_name} - {job.title} ({job.location}) {job.url}")
         if job.details:
             print(f"       {job.details}")
+    if summary["new_jobs"]:
+        sent = send_digest(summary["new_jobs"], load_email_settings())
+        if sent is True:
+            print("Alert email sent")
+        elif sent is False:
+            print("Alert email NOT sent (see the error above)")
+        else:
+            print("Alert email skipped: email alerts are off")
 
 
 if __name__ == "__main__":
