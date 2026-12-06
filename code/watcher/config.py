@@ -1,3 +1,4 @@
+import logging
 import os
 
 from dotenv import load_dotenv
@@ -19,6 +20,28 @@ def load_settings():
 def _names(variable):
     """Turn 'workday, lever' from an environment variable into {'workday', 'lever'}."""
     return {name.strip().lower() for name in os.environ.get(variable, "").split(",") if name.strip()}
+
+
+DEFAULT_ALERT_FROM = "My First Job <onboarding@resend.dev>"
+
+
+def load_email_settings():
+    """Settings for the alert email, or None (alerts off) when RESEND_API_KEY or ALERT_EMAIL_TO is empty.
+    ALERT_EMAIL_TO may hold several addresses separated by commas."""
+    load_dotenv()
+    api_key = os.environ.get("RESEND_API_KEY", "").strip()
+    to = [address.strip() for address in os.environ.get("ALERT_EMAIL_TO", "").split(",") if address.strip()]
+    if not api_key or not to:
+        return None
+    # A key with spaces or hidden characters inside (bad paste) would make requests fail with an error that
+    # repeats the whole key. Turn alerts off instead; never log the key itself.
+    if any(char.isspace() or not char.isprintable() for char in api_key):
+        logging.getLogger("watcher").error(
+            "Email alerts are off: RESEND_API_KEY contains spaces or hidden characters. Paste it again."
+        )
+        return None
+    sender = os.environ.get("ALERT_EMAIL_FROM", "").strip() or DEFAULT_ALERT_FROM
+    return {"api_key": api_key, "to": to, "from": sender}
 
 
 def load_ats_filters():
