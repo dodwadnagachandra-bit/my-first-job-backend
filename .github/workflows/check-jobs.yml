@@ -32,5 +32,8 @@ jobs:
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          # Email alerts; when these secrets are not set they are empty and alerts are simply off.
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          ALERT_EMAIL_TO: ${{ secrets.ALERT_EMAIL_TO }}
           MAX_AGE_DAYS: "2"
           SKIP_ATS: "workday,psu"  # these refuse GitHub servers; the PC checks them
