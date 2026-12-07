@@ -2,8 +2,9 @@ import logging
 import sys
 
 from watcher.checker import run_all
-from watcher.config import load_ats_filters, load_email_settings, load_settings
+from watcher.config import load_ats_filters, load_email_settings, load_push_settings, load_settings
 from watcher.notifier import send_digest
+from watcher.push import send_push
 from watcher.repository import create_repository
 
 
@@ -37,6 +38,28 @@ def main():
             print("Alert email NOT sent (see the error above)")
         else:
             print("Alert email skipped: email alerts are off")
+        report_push(summary, repo)
+
+
+def report_push(summary, repo):
+    """Phone alerts for the users who ticked the companies with new jobs (after the email; never stops the run)."""
+    company_ids = summary.get("new_job_company_ids") or []
+    if len(company_ids) != len(summary["new_jobs"]):
+        print("Push alerts NOT sent: company ids missing for the new jobs")
+        return
+    alerts = [(company_id, name, job) for company_id, (name, job) in zip(company_ids, summary["new_jobs"])]
+    pushed = send_push(alerts, repo, load_push_settings())
+    if pushed is None:
+        print("Push alerts skipped: push alerts are off")
+    elif pushed is False:
+        print("Push alerts NOT sent (see the error above)")
+    elif pushed["phones"] == 0:
+        print("Push alerts: no phone watches these companies")
+    else:
+        line = f"Push alerts sent to {pushed['sent']} of {pushed['phones']} phone(s)"
+        if pushed["removed"]:
+            line += f", {pushed['removed']} old phone(s) removed"
+        print(line)
 
 
 if __name__ == "__main__":
