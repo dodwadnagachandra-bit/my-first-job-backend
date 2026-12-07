@@ -66,3 +66,21 @@ def load_push_settings():
 def load_ats_filters():
     """ONLY_ATS limits a run to those systems; SKIP_ATS leaves those systems out."""
     return _names("ONLY_ATS"), _names("SKIP_ATS")
+
+
+DEFAULT_WORKDAY_BACKUP_MINUTES = 45
+
+
+def load_workday_backup_minutes():
+    """WORKDAY_BACKUP_MINUTES: a run skips a Workday company that the Supabase Edge checker fully checked within
+    this many minutes (the PC is then only the backup). 0 = never skip. Default 45; a wrong value gives the default."""
+    load_dotenv()
+    text = os.environ.get("WORKDAY_BACKUP_MINUTES", "").strip()
+    if not text:
+        return DEFAULT_WORKDAY_BACKUP_MINUTES
+    try:
+        return max(int(text), 0)
+    except ValueError:
+        logging.getLogger("watcher").warning(
+            "WORKDAY_BACKUP_MINUTES=%r is not a whole number; using %d", text, DEFAULT_WORKDAY_BACKUP_MINUTES)
+        return DEFAULT_WORKDAY_BACKUP_MINUTES

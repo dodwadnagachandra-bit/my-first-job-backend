@@ -4,7 +4,7 @@ from datetime import datetime, timedelta, timezone
 
 from . import psu
 from .detector import compare
-from .fetchers import DEFAULT_MAX_AGE_DAYS, fetch_jobs, filter_recent
+from .fetchers import DEFAULT_MAX_AGE_DAYS, fetch_jobs, filter_recent, parse_posted
 
 log = logging.getLogger("watcher")
 
@@ -35,24 +35,43 @@ def check_company(company, repo, fetch=fetch_jobs, max_age_days=DEFAULT_MAX_AGE_
 
     if is_psu:
         psu.complete(result, fetched, stored, company["ats_slug"], now, stop_at)
-        repo.save_jobs(company["id"], result.to_store, with_details=True)
-    else:
-        repo.save_jobs(company["id"], result.to_store)
+    # Only the jobs to announce wait in the alert queue; first-check jobs and closed notices count as announced.
+    alert_ids = {job.external_id for job in result.to_notify}
+    repo.save_jobs(company["id"], result.to_store, with_details=is_psu, alert_ids=alert_ids)
     repo.mark_closed(company["id"], result.closed_ids)
     repo.mark_checked(company["id"])
     return result
 
 
-def run_all(repo, fetch=fetch_jobs, max_age_days=DEFAULT_MAX_AGE_DAYS, now=None, only_ats=None, skip_ats=None):
+def checked_by_edge_recently(company, backup_minutes, now=None):
+    """True for a Workday company that the Supabase Edge checker fully checked within backup_minutes
+    (companies.edge_checked_at, database/migration_step14_workday_edge.sql). The PC then leaves it alone; when the
+    Edge checker stops, edge_checked_at gets old and the PC takes the company over by itself."""
+    if not backup_minutes or company.get("ats_type") != "workday":
+        return False
+    checked = parse_posted(company.get("edge_checked_at"))
+    now = now or datetime.now(timezone.utc)
+    return checked is not None and checked > now - timedelta(minutes=backup_minutes)
+
+
+def run_all(repo, fetch=fetch_jobs, max_age_days=DEFAULT_MAX_AGE_DAYS, now=None, only_ats=None, skip_ats=None,
+            backup_minutes=0):
     """Check every active company. only_ats / skip_ats are sets of ats_type names that narrow the list.
+    backup_minutes: skip Workday companies the Supabase Edge checker checked that recently (0 = check all).
 
     Government companies come last and share one time budget, so they never delay the others. The ones that do not fit
     keep their old last_checked_at and are first in the next run.
     """
     # new_job_company_ids[i] is the company id of new_jobs[i] (push alerts need the id, the email only the name).
-    summary = {"checked": 0, "failed": 0, "new_jobs": [], "new_job_company_ids": []}
+    summary = {"checked": 0, "failed": 0, "new_jobs": [], "new_job_company_ids": [], "skipped_recent": 0}
     companies = [company for company in repo.get_active_companies()
                  if (not only_ats or company["ats_type"] in only_ats) and company["ats_type"] not in (skip_ats or ())]
+    to_check = [company for company in companies if not checked_by_edge_recently(company, backup_minutes, now)]
+    summary["skipped_recent"] = len(companies) - len(to_check)
+    if summary["skipped_recent"]:
+        log.info("Skipping %d Workday companies the Supabase checker checked in the last %d min",
+                 summary["skipped_recent"], backup_minutes)
+    companies = to_check
     government = psu.in_turn([company for company in companies if company["ats_type"] == "psu"])
     stop_at = float("inf")
     for company in [company for company in companies if company["ats_type"] != "psu"] + government:
