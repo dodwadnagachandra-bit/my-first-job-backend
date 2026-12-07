@@ -1,0 +1,420 @@
+{
+  "_about": "Shared cases for the Workday reader. code/tests/test_workday_port.py runs them on the Python reader (watcher/fetchers.py, detector.py) and supabase/functions/tests/workday_checker_test.ts runs the SAME cases on the Edge Function port, so both must give identical results. posted_days_ago = days before today (UTC midnight); null = no date.",
+
+  "india_places": [
+    ["IN-KA-Mangalore", true],
+    ["IN-MP-Indore, India-Vijaynagar", true],
+    ["(IN-KA-Mangalore)", true],
+    ["GOA CONSUMER HEALTH  PLANT", true],
+    ["Hosur Beverages Factory", true],
+    ["Kandla Exports Factory", true],
+    ["Pondicherry Detergents Factory", true],
+    ["Goa-Panaji", true],
+    ["MIDC Taloja", true],
+    ["Sanand Plant", true],
+    ["India", true],
+    ["India-Vijaynagar", true],
+    ["Bangalore, India", true],
+    ["INDIA", true],
+    ["South India", true],
+    ["Remote - india", true],
+    ["India2", true],
+    ["Indiaé", true],
+    ["Bangalore,IND", true],
+    ["Remote (IND)", true],
+    ["ind", true],
+    ["Gurugram", true],
+    ["IN_REN_RNTBCI CHENNAI", true],
+    ["India – Mumbai Commerz", true],
+    ["Bengaluru Luxor North Tower", true],
+    ["Pune Maharashtra India; Chennai Tamil Nadu India", true],
+    ["Repune", true],
+    ["US-IN-Indiana (Remote Employees)", false],
+    ["US-IN-Indianapolis", false],
+    ["join-us-today", false],
+    ["US-IN-FW-Fort Wayne", false],
+    ["Fort Wayne, IN-US-46801", false],
+    ["Fort Wayne, IN", false],
+    ["7551 W Morris St, Indianapolis", false],
+    ["Hammond, IN", false],
+    ["Goal City", false],
+    ["Santiago", false],
+    ["CASABLANCA PLANT", false],
+    ["BOX ELDER PLANT", false],
+    ["Indiana", false],
+    ["INDIANA", false],
+    ["Indianapolis", false],
+    ["Indian Harbour Beach, FL 2351", false],
+    ["Indian Trail, NC", false],
+    ["Indian Wells", false],
+    ["INDIAN WELLS", false],
+    ["CORK 01", false],
+    ["12 Locations", false],
+    ["Austin, Texas, US", false],
+    ["", false],
+    ["in-ka-mangalore", false],
+    ["xIN-KA-Mangalore", false],
+    ["X-IN-KA-Mangalore", false],
+    ["_IN-KA-Mangalore", false],
+    ["9IN-KA-Mangalore", false],
+    ["éIN-KA-Mangalore", false],
+    ["Goa1", false],
+    ["Goa_x", false],
+    ["éGoa", false],
+    ["Goaé", false],
+    ["Pondicherryville", false],
+    ["Mind", false],
+    ["Kindle", false],
+    ["Hindustan", false],
+    ["Bengalūru", false]
+  ],
+
+  "many_places": [
+    ["52 Locations", true],
+    ["1 Location", true],
+    [" 3 locations ", true],
+    ["3 Locations\n", true],
+    ["3 Locations", true],
+    ["3\u001cLocations", true],
+    ["٣ Locations", true],
+    ["Locations", false],
+    ["52 Locations, India", false],
+    ["3Locations", false],
+    ["Bengaluru", false]
+  ],
+
+  "posted_on": [
+    ["Posted Today", 0],
+    ["posted today", 0],
+    ["Posted Yesterday", 1],
+    ["Posted 1 Day Ago", 1],
+    ["Posted 3 Days Ago", 3],
+    ["Posted 30+ Days Ago", 30],
+    ["Posted 2days ago", 2],
+    ["Today and 5 days", 0],
+    ["Posted 5 Days Ago (yesterday)", 1],
+    ["Something else", null],
+    ["", null],
+    [null, null]
+  ],
+
+  "city_from_path": [
+    ["/job/New-York-One-Manhattan-West-Corp/Some-Title_R1", "New York One Manhattan West Corp"],
+    ["/job/Bengaluru/X_1", "Bengaluru"],
+    ["job/Pune/X/", "Pune"],
+    ["///job/Pune/X///", "Pune"],
+    ["/job/X_1", ""],
+    ["/other/Pune/X", ""],
+    ["/job//X", ""]
+  ],
+
+  "window": {
+    "now": "2026-12-07T12:00:00+00:00",
+    "max_age_days": 2,
+    "cases": [
+      ["2026-12-07T00:00:00+00:00", true],
+      ["2026-12-05T12:00:00+00:00", true],
+      ["2026-12-05T00:00:00+00:00", false],
+      ["2026-12-05T11:59:59Z", false],
+      ["2026-12-06", true],
+      ["2026-12-05T13:00:00", true],
+      ["garbage", true],
+      [null, true]
+    ]
+  },
+
+  "fetch": [
+    {
+      "name": "later pages saying total 0 do not end a scan from the top (total comes from the first page)",
+      "slug": "acme/wd1/External", "filter": "India",
+      "pages": [
+        {"total": 22, "jobPostings": [
+          {"title": "J0", "externalPath": "/job/India/J0"}, {"title": "J1", "externalPath": "/job/India/J1"},
+          {"title": "J2", "externalPath": "/job/India/J2"}, {"title": "J3", "externalPath": "/job/India/J3"},
+          {"title": "J4", "externalPath": "/job/India/J4"}, {"title": "J5", "externalPath": "/job/India/J5"},
+          {"title": "J6", "externalPath": "/job/India/J6"}, {"title": "J7", "externalPath": "/job/India/J7"},
+          {"title": "J8", "externalPath": "/job/India/J8"}, {"title": "J9", "externalPath": "/job/India/J9"},
+          {"title": "J10", "externalPath": "/job/India/J10"}, {"title": "J11", "externalPath": "/job/India/J11"},
+          {"title": "J12", "externalPath": "/job/India/J12"}, {"title": "J13", "externalPath": "/job/India/J13"},
+          {"title": "J14", "externalPath": "/job/India/J14"}, {"title": "J15", "externalPath": "/job/India/J15"},
+          {"title": "J16", "externalPath": "/job/India/J16"}, {"title": "J17", "externalPath": "/job/India/J17"},
+          {"title": "J18", "externalPath": "/job/Dublin/J18"}, {"title": "J19", "externalPath": "/job/India/J19"}]},
+        {"total": 0, "jobPostings": [
+          {"title": "J20", "externalPath": "/job/India/J20"}, {"title": "J21", "externalPath": "/job/Pune/J21"}]}],
+      "details": {},
+      "expected_detail_paths": [],
+      "expected_ids": ["/job/India/J0", "/job/India/J1", "/job/India/J2", "/job/India/J3", "/job/India/J4",
+                       "/job/India/J5", "/job/India/J6", "/job/India/J7", "/job/India/J8", "/job/India/J9",
+                       "/job/India/J10", "/job/India/J11", "/job/India/J12", "/job/India/J13", "/job/India/J14",
+                       "/job/India/J15", "/job/India/J16", "/job/India/J17", "/job/India/J19", "/job/India/J20",
+                       "/job/Pune/J21"]
+    },
+    {
+      "name": "India search drops places outside India and checks the N Locations job",
+      "slug": "acme/wd1/External", "filter": "India",
+      "pages": [{"total": 6, "jobPostings": [
+        {"title": "Job 1", "externalPath": "/job/1", "locationsText": "Bangalore,IND"},
+        {"title": "Job 2", "externalPath": "/job/2", "locationsText": "7551 W Morris St, Indianapolis"},
+        {"title": "Job 3", "externalPath": "/job/3", "locationsText": "Fort Wayne, IN"},
+        {"title": "Job 4", "externalPath": "/job/4", "locationsText": "12 Locations"},
+        {"title": "Job 5", "externalPath": "/job/5", "locationsText": "CORK 01"},
+        {"title": "Job 6", "externalPath": "/job/6", "locationsText": "US-IN-Indiana (Remote Employees)"}]}],
+      "details": {"/job/4": {"json": {"jobPostingInfo": {"location": "Pune, India", "additionalLocations": []}}}},
+      "expected_detail_paths": ["/job/4"],
+      "expected": [
+        {"external_id": "/job/1", "title": "Job 1", "location": "Bangalore,IND",
+         "url": "https://acme.wd1.myworkdayjobs.com/External/job/1", "posted_days_ago": null, "unverified": false},
+        {"external_id": "/job/4", "title": "Job 4", "location": "Pune, India",
+         "url": "https://acme.wd1.myworkdayjobs.com/External/job/4", "posted_days_ago": null, "unverified": false}]
+    },
+    {
+      "name": "N Locations job without an Indian place is dropped",
+      "slug": "arrow/wd1/AC", "filter": "India",
+      "pages": [{"total": 1, "jobPostings": [
+        {"title": "Technical Engineer", "locationsText": "52 Locations", "postedOn": "Posted Today",
+         "externalPath": "/job/US-GA-Georgia-Remote-Employees/Technical-Engineer_R250211-1"}]}],
+      "details": {"/job/US-GA-Georgia-Remote-Employees/Technical-Engineer_R250211-1": {"json": {"jobPostingInfo": {
+        "location": "US-GA-Georgia (Remote Employees)",
+        "additionalLocations": ["US-IN-Indiana (Remote Employees)", "US-TX-Texas (Remote Employees)"],
+        "country": {"descriptor": "United States of America"}}}}},
+      "expected_detail_paths": ["/job/US-GA-Georgia-Remote-Employees/Technical-Engineer_R250211-1"],
+      "expected": []
+    },
+    {
+      "name": "N Locations job with Indian places keeps only those places",
+      "slug": "cisco/wd5/Cisco_Careers", "filter": "India",
+      "pages": [{"total": 1, "jobPostings": [
+        {"title": "Technical Engineer", "locationsText": "52 Locations", "postedOn": "Posted Today",
+         "externalPath": "/job/San-Jose/Technical-Engineer_R1"}]}],
+      "details": {"/job/San-Jose/Technical-Engineer_R1": {"json": {"jobPostingInfo": {
+        "location": "San Jose, California, US",
+        "additionalLocations": ["Bangalore, India", "Austin, Texas, US", "Hyderabad, India"]}}}},
+      "expected_detail_paths": ["/job/San-Jose/Technical-Engineer_R1"],
+      "expected": [
+        {"external_id": "/job/San-Jose/Technical-Engineer_R1", "title": "Technical Engineer",
+         "location": "Bangalore, India; Hyderabad, India",
+         "url": "https://cisco.wd5.myworkdayjobs.com/Cisco_Careers/job/San-Jose/Technical-Engineer_R1",
+         "posted_days_ago": 0, "unverified": false}]
+    },
+    {
+      "name": "N Locations job in India only by its country",
+      "slug": "acme/wd1/External", "filter": "India",
+      "pages": [{"total": 1, "jobPostings": [
+        {"title": "T", "locationsText": "2 Locations", "postedOn": "Posted Yesterday", "externalPath": "/job/x/T_1"}]}],
+      "details": {"/job/x/T_1": {"json": {"jobPostingInfo": {"location": "Remote", "country": {"descriptor": "India"}}}}},
+      "expected_detail_paths": ["/job/x/T_1"],
+      "expected": [
+        {"external_id": "/job/x/T_1", "title": "T", "location": "India",
+         "url": "https://acme.wd1.myworkdayjobs.com/External/job/x/T_1", "posted_days_ago": 1, "unverified": false}]
+    },
+    {
+      "name": "N Locations job whose page fails is kept unverified",
+      "slug": "acme/wd1/External", "filter": "India",
+      "pages": [{"total": 1, "jobPostings": [
+        {"title": "T", "locationsText": "52 Locations", "postedOn": "Posted Today", "externalPath": "/job/x/T_1"}]}],
+      "details": {"/job/x/T_1": {"fail": true}},
+      "expected_detail_paths": ["/job/x/T_1"],
+      "expected": [
+        {"external_id": "/job/x/T_1", "title": "T", "location": "52 Locations",
+         "url": "https://acme.wd1.myworkdayjobs.com/External/job/x/T_1", "posted_days_ago": 0, "unverified": true}]
+    },
+    {
+      "name": "after one job page fails no more job pages are opened",
+      "slug": "acme/wd1/External", "filter": "India",
+      "pages": [{"total": 3, "jobPostings": [
+        {"title": "T", "locationsText": "3 Locations", "postedOn": "Posted Today", "externalPath": "/job/x/T_0"},
+        {"title": "T", "locationsText": "3 Locations", "postedOn": "Posted Today", "externalPath": "/job/x/T_1"},
+        {"title": "T", "locationsText": "3 Locations", "postedOn": "Posted Today", "externalPath": "/job/x/T_2"}]}],
+      "details": {"/job/x/T_0": {"fail": true}, "/job/x/T_1": {"fail": true}, "/job/x/T_2": {"fail": true}},
+      "expected_detail_paths": ["/job/x/T_0"],
+      "expected": [
+        {"external_id": "/job/x/T_0", "title": "T", "location": "3 Locations",
+         "url": "https://acme.wd1.myworkdayjobs.com/External/job/x/T_0", "posted_days_ago": 0, "unverified": true},
+        {"external_id": "/job/x/T_1", "title": "T", "location": "3 Locations",
+         "url": "https://acme.wd1.myworkdayjobs.com/External/job/x/T_1", "posted_days_ago": 0, "unverified": true},
+        {"external_id": "/job/x/T_2", "title": "T", "location": "3 Locations",
+         "url": "https://acme.wd1.myworkdayjobs.com/External/job/x/T_2", "posted_days_ago": 0, "unverified": true}]
+    },
+    {
+      "name": "job pages of stored jobs are not opened again",
+      "slug": "acme/wd1/External", "filter": "India", "known_ids": ["/job/x/T_0"],
+      "pages": [{"total": 2, "jobPostings": [
+        {"title": "T", "locationsText": "3 Locations", "postedOn": "Posted Today", "externalPath": "/job/x/T_0"},
+        {"title": "T", "locationsText": "3 Locations", "postedOn": "Posted Today", "externalPath": "/job/x/T_1"}]}],
+      "details": {"/job/x/T_1": {"json": {"jobPostingInfo": {"location": "Pune, India"}}}},
+      "expected_detail_paths": ["/job/x/T_1"],
+      "expected": [
+        {"external_id": "/job/x/T_0", "title": "T", "location": "3 Locations",
+         "url": "https://acme.wd1.myworkdayjobs.com/External/job/x/T_0", "posted_days_ago": 0, "unverified": false},
+        {"external_id": "/job/x/T_1", "title": "T", "location": "Pune, India",
+         "url": "https://acme.wd1.myworkdayjobs.com/External/job/x/T_1", "posted_days_ago": 0, "unverified": false}]
+    },
+    {
+      "name": "job page with a plain-text country and repeated places",
+      "slug": "acme/wd1/External", "filter": "India",
+      "pages": [{"total": 1, "jobPostings": [
+        {"title": "T", "locationsText": "4 Locations", "postedOn": "Posted Today", "externalPath": "/job/x/T_1"}]}],
+      "details": {"/job/x/T_1": {"json": {"jobPostingInfo": {"location": "Pune, India",
+        "additionalLocations": ["Pune, India", "Chennai, India", "Pune, India"], "country": "India"}}}},
+      "expected_detail_paths": ["/job/x/T_1"],
+      "expected": [
+        {"external_id": "/job/x/T_1", "title": "T", "location": "Pune, India; Chennai, India",
+         "url": "https://acme.wd1.myworkdayjobs.com/External/job/x/T_1", "posted_days_ago": 0, "unverified": false}]
+    },
+    {
+      "name": "old N Locations job is not opened (too old to keep anyway)",
+      "slug": "acme/wd1/External", "filter": "India",
+      "pages": [{"total": 1, "jobPostings": [
+        {"title": "T", "locationsText": "52 Locations", "postedOn": "Posted 30+ Days Ago", "externalPath": "/job/x/T_1"}]}],
+      "details": {},
+      "expected_detail_paths": [],
+      "expected": [
+        {"external_id": "/job/x/T_1", "title": "T", "location": "52 Locations",
+         "url": "https://acme.wd1.myworkdayjobs.com/External/job/x/T_1", "posted_days_ago": 30, "unverified": true}]
+    },
+    {
+      "name": "without the India filter N Locations pages are not opened",
+      "slug": "acme/wd1/External", "filter": null,
+      "pages": [{"total": 1, "jobPostings": [
+        {"title": "T", "locationsText": "52 Locations", "postedOn": "Posted Today", "externalPath": "/job/x/T_1"}]}],
+      "details": {},
+      "expected_detail_paths": [],
+      "expected": [
+        {"external_id": "/job/x/T_1", "title": "T", "location": "52 Locations",
+         "url": "https://acme.wd1.myworkdayjobs.com/External/job/x/T_1", "posted_days_ago": 0, "unverified": false}]
+    },
+    {
+      "name": "a filter other than India keeps every place",
+      "slug": "acme/wd1/External", "filter": "Bengaluru",
+      "pages": [{"total": 2, "jobPostings": [
+        {"title": "A", "locationsText": "Dublin, Ireland", "externalPath": "/job/a/A_1"},
+        {"title": "B", "locationsText": "Bengaluru", "externalPath": "/job/b/B_1"}]}],
+      "details": {},
+      "expected_detail_paths": [],
+      "expected": [
+        {"external_id": "/job/a/A_1", "title": "A", "location": "Dublin, Ireland",
+         "url": "https://acme.wd1.myworkdayjobs.com/External/job/a/A_1", "posted_days_ago": null, "unverified": false},
+        {"external_id": "/job/b/B_1", "title": "B", "location": "Bengaluru",
+         "url": "https://acme.wd1.myworkdayjobs.com/External/job/b/B_1", "posted_days_ago": null, "unverified": false}]
+    },
+    {
+      "name": "the India filter is read without case or spaces",
+      "slug": "acme/wd1/External", "filter": " india ",
+      "pages": [{"total": 2, "jobPostings": [
+        {"title": "A", "locationsText": "Dublin, Ireland", "externalPath": "/job/a/A_1"},
+        {"title": "B", "locationsText": "Hosur Beverages Factory", "externalPath": "/job/b/B_1"}]}],
+      "details": {},
+      "expected_detail_paths": [],
+      "expected": [
+        {"external_id": "/job/b/B_1", "title": "B", "location": "Hosur Beverages Factory",
+         "url": "https://acme.wd1.myworkdayjobs.com/External/job/b/B_1", "posted_days_ago": null, "unverified": false}]
+    },
+    {
+      "name": "job page limit per company keeps the rest unverified",
+      "slug": "acme/wd1/External", "filter": "India", "max_details": 2,
+      "pages": [{"total": 3, "jobPostings": [
+        {"title": "T", "locationsText": "3 Locations", "postedOn": "Posted Today", "externalPath": "/job/x/T_0"},
+        {"title": "T", "locationsText": "3 Locations", "postedOn": "Posted Today", "externalPath": "/job/x/T_1"},
+        {"title": "T", "locationsText": "3 Locations", "postedOn": "Posted Today", "externalPath": "/job/x/T_2"}]}],
+      "details": {"/job/x/T_0": {"json": {"jobPostingInfo": {"location": "Austin, Texas, US"}}},
+                  "/job/x/T_1": {"json": {"jobPostingInfo": {"location": "Austin, Texas, US"}}},
+                  "/job/x/T_2": {"json": {"jobPostingInfo": {"location": "Austin, Texas, US"}}}},
+      "expected_detail_paths": ["/job/x/T_0", "/job/x/T_1"],
+      "expected": [
+        {"external_id": "/job/x/T_2", "title": "T", "location": "3 Locations",
+         "url": "https://acme.wd1.myworkdayjobs.com/External/job/x/T_2", "posted_days_ago": 0, "unverified": true}]
+    },
+    {
+      "name": "blank location uses the city from the link",
+      "slug": "accenture/wd103/AccentureCareers", "filter": "India",
+      "pages": [{"total": 4, "jobPostings": [
+        {"title": "Job 1", "externalPath": "/job/Bengaluru-BDC7C/Analyst_1", "locationsText": ""},
+        {"title": "Job 2", "externalPath": "/job/Chicago-Accenture-Tower-Corp/Manager_2", "locationsText": ""},
+        {"title": "Job 3", "externalPath": "/job/New-Delhi/Engineer_3"},
+        {"title": "Job 4", "externalPath": "/job/Santiago/Consultant_4", "locationsText": null}]}],
+      "details": {},
+      "expected_detail_paths": [],
+      "expected": [
+        {"external_id": "/job/Bengaluru-BDC7C/Analyst_1", "title": "Job 1", "location": "Bengaluru BDC7C",
+         "url": "https://accenture.wd103.myworkdayjobs.com/AccentureCareers/job/Bengaluru-BDC7C/Analyst_1",
+         "posted_days_ago": null, "unverified": false},
+        {"external_id": "/job/New-Delhi/Engineer_3", "title": "Job 3", "location": "New Delhi",
+         "url": "https://accenture.wd103.myworkdayjobs.com/AccentureCareers/job/New-Delhi/Engineer_3",
+         "posted_days_ago": null, "unverified": false}]
+    },
+    {
+      "name": "entries without a job link and without a title",
+      "slug": "acme/wd1/External", "filter": "India",
+      "pages": [{"total": 3, "jobPostings": [
+        {"title": "Header only"},
+        {"title": "Empty link", "externalPath": ""},
+        {"externalPath": "/job/India/Real_R1"}]}],
+      "details": {},
+      "expected_detail_paths": [],
+      "expected": [
+        {"external_id": "/job/India/Real_R1", "title": "", "location": "India",
+         "url": "https://acme.wd1.myworkdayjobs.com/External/job/India/Real_R1", "posted_days_ago": null,
+         "unverified": false}]
+    },
+    {
+      "name": "odd job pages: a list, a text list of places, a number, no info, a country without a name",
+      "slug": "acme/wd1/External", "filter": "India",
+      "pages": [{"total": 5, "jobPostings": [
+        {"title": "A", "locationsText": "2 Locations", "postedOn": "Posted Today", "externalPath": "/job/x/A"},
+        {"title": "B", "locationsText": "2 Locations", "postedOn": "Posted Today", "externalPath": "/job/x/B"},
+        {"title": "C", "locationsText": "2 Locations", "postedOn": "Posted Today", "externalPath": "/job/x/C"}]}],
+      "details": {"/job/x/A": {"json": {"jobPostingInfo": {"location": "Remote",
+                                                          "additionalLocations": "Pune, India"}}},
+                  "/job/x/B": {"json": {"jobPostingInfo": null}},
+                  "/job/x/C": {"json": {"jobPostingInfo": {"location": "Remote", "country": {"id": "x"}}}}},
+      "expected_detail_paths": ["/job/x/A", "/job/x/B", "/job/x/C"],
+      "expected": []
+    },
+    {
+      "name": "job page that is a list counts as unreadable",
+      "slug": "acme/wd1/External", "filter": "India",
+      "pages": [{"total": 1, "jobPostings": [
+        {"title": "A", "locationsText": "2 Locations", "postedOn": "Posted Today", "externalPath": "/job/x/A"}]}],
+      "details": {"/job/x/A": {"json": []}},
+      "expected_detail_paths": ["/job/x/A"],
+      "expected": [
+        {"external_id": "/job/x/A", "title": "A", "location": "2 Locations",
+         "url": "https://acme.wd1.myworkdayjobs.com/External/job/x/A", "posted_days_ago": 0, "unverified": true}]
+    },
+    {
+      "name": "job page with a number as its list of places counts as unreadable",
+      "slug": "acme/wd1/External", "filter": "India",
+      "pages": [{"total": 1, "jobPostings": [
+        {"title": "A", "locationsText": "2 Locations", "postedOn": "Posted Today", "externalPath": "/job/x/A"}]}],
+      "details": {"/job/x/A": {"json": {"jobPostingInfo": {"location": "Pune, India", "additionalLocations": 5}}}},
+      "expected_detail_paths": ["/job/x/A"],
+      "expected": [
+        {"external_id": "/job/x/A", "title": "A", "location": "2 Locations",
+         "url": "https://acme.wd1.myworkdayjobs.com/External/job/x/A", "posted_days_ago": 0, "unverified": true}]
+    }
+  ],
+
+  "detector": [
+    {"name": "first check stores the verified jobs without alerting",
+     "previous": [], "fetched": [["1", false], ["9", true]], "first": true, "allow_empty": true,
+     "expected": {"to_store": ["1"], "to_notify": [], "closed": [], "baseline": true, "suspicious": false}},
+    {"name": "first check ignores what was stored before",
+     "previous": ["5"], "fetched": [["1", false]], "first": true, "allow_empty": true,
+     "expected": {"to_store": ["1"], "to_notify": [], "closed": [], "baseline": true, "suspicious": false}},
+    {"name": "a completely empty feed is not 'everything closed'",
+     "previous": ["1"], "fetched": [], "first": false, "allow_empty": false,
+     "expected": {"to_store": [], "to_notify": [], "closed": [], "baseline": false, "suspicious": true}},
+    {"name": "no recent jobs but a non-empty feed closes the old ones",
+     "previous": ["1"], "fetched": [], "first": false, "allow_empty": true,
+     "expected": {"to_store": [], "to_notify": [], "closed": ["1"], "baseline": false, "suspicious": false}},
+    {"name": "new and closed jobs",
+     "previous": ["1", "2"], "fetched": [["2", false], ["3", false]], "first": false, "allow_empty": true,
+     "expected": {"to_store": ["3"], "to_notify": ["3"], "closed": ["1"], "baseline": false, "suspicious": false}},
+    {"name": "unverified jobs keep stored ones open and are never stored",
+     "previous": ["1"], "fetched": [["1", true], ["9", true]], "first": false, "allow_empty": true,
+     "expected": {"to_store": [], "to_notify": [], "closed": [], "baseline": false, "suspicious": false}},
+    {"name": "nothing stored and nothing found",
+     "previous": [], "fetched": [], "first": false, "allow_empty": false,
+     "expected": {"to_store": [], "to_notify": [], "closed": [], "baseline": false, "suspicious": false}}
+  ]
+}
