@@ -256,6 +256,15 @@ class FetcherTests(unittest.TestCase):
         self.assertFalse(fetchers.INDIA_PLACES.search("US-IN-FW-Fort Wayne"))
         self.assertFalse(fetchers.INDIA_PLACES.search("Fort Wayne, IN-US-46801"))
 
+    def test_india_places_reads_factory_towns_without_country(self):
+        # Real Workday locations from P&G and Unilever (Dec 2026) that do not say 'India'
+        for place in ["GOA CONSUMER HEALTH  PLANT", "Hosur Beverages Factory", "Kandla Exports Factory",
+                      "Pondicherry Detergents Factory"]:
+            self.assertTrue(fetchers.INDIA_PLACES.search(place), place)
+        # whole words only, and foreign plants stay out
+        for place in ["Goal City", "Santiago", "CASABLANCA PLANT", "BOX ELDER PLANT", "Hammond, IN"]:
+            self.assertFalse(fetchers.INDIA_PLACES.search(place), place)
+
     def test_india_places_does_not_take_indian_named_us_towns(self):
         for place in ["India", "India-Vijaynagar", "Bangalore, India", "INDIA", "South India", "Remote - india"]:
             self.assertTrue(fetchers.INDIA_PLACES.search(place), place)

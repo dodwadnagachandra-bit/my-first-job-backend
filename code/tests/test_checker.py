@@ -92,6 +92,14 @@ class CheckerTests(unittest.TestCase):
         self.assertEqual(summary["checked"], 1)
         self.assertIsNone(bad["last_checked_at"])
 
+    def test_new_jobs_keep_their_company_id_for_push_alerts(self):
+        first, second = make_company("c1", "Company A"), make_company("c2", "Company B")
+        repo = FakeRepository([first, second])
+        run_all(repo, fetch=lambda *a, **k: [make_job("1")])  # first check: stored, not announced
+        summary = run_all(repo, fetch=lambda *a, **k: [make_job("1"), make_job("2"), make_job("3")])
+        self.assertEqual([name for name, _ in summary["new_jobs"]], ["Company A"] * 2 + ["Company B"] * 2)
+        self.assertEqual(summary["new_job_company_ids"], ["c1", "c1", "c2", "c2"])
+
     def test_unverified_workday_jobs_never_alert_and_stored_ones_stay_open(self):
         company = dict(make_company(), ats_type="workday", ats_slug="acme/wd1/External")
         repo = FakeRepository([company])
