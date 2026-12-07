@@ -39,4 +39,6 @@ jobs:
           # "enhanced push security" is switched on in the Expo project. Empty = not sent.
           EXPO_ACCESS_TOKEN: ${{ secrets.EXPO_ACCESS_TOKEN }}
           MAX_AGE_DAYS: "2"
-          SKIP_ATS: "workday,psu"  # these refuse GitHub servers; the PC checks them
+          # These refuse GitHub servers: Supabase checks Workday (Edge Function workday-checker), the PC the PSUs.
+          # This run still sends the alert email + push for every waiting new job, whoever found it.
+          SKIP_ATS: "workday,psu"
