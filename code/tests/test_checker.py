@@ -19,6 +19,7 @@ class FakeRepository:
         self.companies = companies
         self.jobs = {}  # (company_id, external_id) -> is_open
         self.notices = {}  # (company_id, external_id) -> (details, last_date), government companies only
+        self.waiting = set()  # (company_id, external_id) saved with alert_ids = alert still to send
 
     def get_active_companies(self):
         return [c for c in self.companies if c.get("active", True)]
@@ -30,9 +31,11 @@ class FakeRepository:
         return {ext: dict(zip(("details", "last_date"), self.notices[cid, ext]), is_open=is_open)
                 for (cid, ext), is_open in self.jobs.items() if cid == company_id}
 
-    def save_jobs(self, company_id, jobs, with_details=False):
+    def save_jobs(self, company_id, jobs, with_details=False, alert_ids=()):
         for job in jobs:
             self.jobs[(company_id, job.external_id)] = True
+            if job.external_id in alert_ids:
+                self.waiting.add((company_id, job.external_id))
             if with_details:
                 self.notices[(company_id, job.external_id)] = (job.details, job.last_date)
 
