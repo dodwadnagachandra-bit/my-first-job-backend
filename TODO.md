@@ -7,13 +7,10 @@ The token `cron-job-trigger` used by cron-job.org expires on 4 Jan 2027. After t
 2. cron-job.org: **Cronjobs**, **EDIT** on "My First Job check", **ADVANCED** tab, `Authorization` header =
    `Bearer ` + new token. Then **SAVE** (Test run alone saves nothing). Check that the job is not "Inactive".
 
-## 2. Check the first runs after adding 32 companies (7 Dec 2026, about 5 minutes)
-1. PC: open `workday_log.txt`. The two newest runs should each take **under 25 minutes** (start and end times).
-   If longer, tell Claude: Motorola Solutions and P&G can be switched off first.
-2. GitHub: open the newest **Check career pages** run. If **Microsoft** shows `429`, tell Claude to switch it off
-   (`update companies set active = false where ats_type = 'eightfold' and ats_slug = 'apply.careers.microsoft.com/microsoft.com';`).
-
 ## Done
+* 7 Dec 2026: checked after adding 32 companies. PC run 10:55 read 65 companies in 19.5 min (0 failed); GitHub run
+  10:45 read 87 companies (0 failed), Microsoft works from GitHub (no 429). If a PC run ever passes 25 min, switch off
+  Motorola Solutions and P&G first.
 * 6 Dec 2026: cron-job.org timer "My First Job check" starts the GitHub check every 15 minutes (first scheduled 204
   at 5:00 PM IST). cron-job.org turns a job **Inactive** after many failures: then fix it, enable it and SAVE.
 * 6 Dec 2026: email alerts on. Resend key in `.env` and in the GitHub secrets `RESEND_API_KEY`, `ALERT_EMAIL_TO`.

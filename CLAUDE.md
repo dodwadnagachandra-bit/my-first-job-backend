@@ -107,6 +107,8 @@ Sign-in tested on King's phone 6 Dec 2026),
   `schtasks /Create /F /SC MINUTE /MO 30 /TN "MyFirstJob Workday" /TR "wscript.exe \"N:\My_project\My_First_Job\run_workday_hidden.vbs\""`.
   Log: `workday_log.txt` (timestamped per run). Only runs while the PC is on.
 * Manual GitHub workflows: `Probe career pages`, `Test new companies` (they commit result CSVs).
+  `Test Workday access` (inputs: gap seconds, slugs (max 20, (n-1) x gap <= 25 min); no secrets, no DB) runs `test_workday_access.py`: one request per
+  Workday company, prints IP, status, jobs, time, Retry-After and "OK x/n, 429 y/n"; also works on any machine with `requests`.
 
 ## Database (Supabase, project id jycbjzjclojsciozgitd)
 Tables `companies` (ats_type, ats_slug, careers_url, fetch_filter, active, last_checked_at) and
@@ -128,8 +130,8 @@ Tables `companies` (ats_type, ats_slug, careers_url, fetch_filter, active, last_
 
 ## Status (7 Dec 2026)
 152 companies in the database, all active (step 13 applied 7 Dec 2026): 50 Workday and 15 PSU (checked from the PC),
-87 others (GitHub). GitHub has the code of 6 Dec 2026 (email alerts); NOT yet uploaded: push.py, keywords.py,
-fetchers.py (factory towns), checker/config/repository/run_once changes, their tests, check-jobs.yml, migrations 8-13.
+87 others (GitHub). GitHub has all backend code of 7 Dec 2026 (push, keywords, factory towns, migrations 8-13;
+uploaded 7 Dec, every file checked against the PC). The App folder is not on GitHub.
 To upload: copy the changed files (never `.env`) into `downloads/my-first-job-backend` (a clone), then commit and
 push with GitHub Desktop. Or Claude uploads them itself through Claude in Chrome (Brave, extension installed 5 Dec 2026):
 github.com `.../upload/main/<folder>` page, one commit per folder; wait for "Processing your files" to finish before moving on.
