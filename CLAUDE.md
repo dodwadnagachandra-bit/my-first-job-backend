@@ -42,6 +42,7 @@ shared on LinkedIn/WhatsApp. This repo is the **backend job watcher**; the Andro
 
 ## Layout
 Top folder: `code/` (all Python), `data/` (CSV lists and results), `database/` (SQL), `TODO.md` (King's pending steps),
+`supabase/functions/` (Edge Functions, TypeScript/Deno; see "Workday on Supabase" below),
 `App/` (Android app, Expo SDK 58 + TypeScript + React Navigation; part 1 = "Latest jobs" screen; part 2 (6 Dec 2026) =
 email-code sign-in (Supabase Auth, session in AsyncStorage), first-time steps "What roles?" (optional) then company
 picker (finished = at least one role OR company saved; `src/lib/routing.ts`), tabs Jobs
@@ -62,10 +63,18 @@ Keep it tidy: no walkthrough or one-time debug files. Paths below without a fold
 * `watcher/detector.py`: compare previous vs fetched jobs -> new / closed. First check of a company
   stores jobs WITHOUT notifying. An empty feed is not treated as "everything closed". An `unverified` job (Workday
   "N Locations" job whose page was not read) is never stored or notified, only keeps a stored one open.
-* `watcher/checker.py`: `run_all` loops active companies; `ONLY_ATS` / `SKIP_ATS` env vars choose systems.
+* `watcher/checker.py`: `run_all` loops active companies; `ONLY_ATS` / `SKIP_ATS` env vars choose systems;
+  leaves out Workday companies the Supabase checker checked within `WORKDAY_BACKUP_MINUTES` (default 45, 0 = off).
 * `watcher/repository.py`: Supabase access. `watcher/config.py`: reads `.env`.
-* `watcher/notifier.py`: one digest email of the run's new jobs via the Resend HTTP API (called by `run_once.py`;
-  3 polite tries, never stops the run). If sending fails the jobs are already stored, so that alert is lost (logged).
+* Alert queue (`jobs.notified_at`, migration 14): every checker stores a job to announce with `notified_at` NULL;
+  first-check jobs and closed notices are stored as already announced (column default now()). Each Python run (GitHub
+  and PC) calls `claim_job_alerts()` once at the end: it marks ALL waiting jobs as sent in one database step (so GitHub
+  and the PC never send the same job) and returns the open ones waiting at most 48 h (`jobs.alert_queued_at`, stamped
+  by a trigger each time a job enters the queue, so a job that closed and came back is announced again); the run sends ONE email +
+  push for them, also for jobs the Supabase checker found. Before migration 14 is applied, a run alerts only its own
+  new jobs (old way, chosen automatically by `repo.check_alert_claims()`).
+* `watcher/notifier.py`: one digest email of the run's alerts via the Resend HTTP API (called by `run_once.py`;
+  3 polite tries, never stops the run). If sending fails the jobs are already claimed, so that alert is lost (logged).
 * `watcher/push.py`: phone push alerts via the Expo push API (after the email in `run_once.py`; never stops the run).
   ONE notification per phone per run, for jobs of the user's companies (`user_companies`) OR titles matching their
   role keywords (`user_keywords`, rule in `watcher/keywords.py` = `App/src/lib/keywords.ts`). 100 per request,
@@ -91,7 +100,50 @@ Sign-in tested on King's phone 6 Dec 2026),
   any order), words ending in a letter may add s/es/ship ("Intern" -> "Internship", not "International").
   `migration_step13_more_companies.sql` (32 companies: 17 GitHub, 15 Workday; applied 7 Dec 2026). Every company tried
   for it, with result and reason, is in `data/step13_candidates.csv`.
-* Tests: from the `code` folder, `python -m unittest discover -s tests` (about 188 tests, all offline). Run before every commit.
+  `migration_step14_workday_edge.sql` (alert queue `jobs.notified_at` + `alert_queued_at` and its trigger;
+  `companies.edge_tried_at`, `edge_checked_at`, `edge_resume_offset`, `edge_too_big`; functions `claim_job_alerts`, `workday_edge_next_company`, `workday_checker_secret_ok`, only
+  service_role may call them; Vault secret `workday_checker_secret` made inside the migration),
+  `migration_step15_workday_timer.sql` (pg_cron job `workday-checker`, every 2 min, calls the Edge Function with the
+  secret header). Both APPLIED 7 Dec 2026 (~10 PM IST), function deployed (verify_jwt off).
+* Tests: from the `code` folder, `python -m unittest discover -s tests` (about 236 tests, all offline). Run before every commit.
+  `tests/fixtures/workday_cases.json` = Workday cases shared by the Python reader (`tests/test_workday_port.py`) and the
+  Edge Function port (`supabase/functions/tests/workday_checker_test.ts`): change both readers together.
+  Edge Function tests (Deno 2 is in `downloads/deno`, its cache in `downloads/deno_cache`), from the top folder in
+  PowerShell: `$env:DENO_DIR="downloads\deno_cache"; downloads\deno\deno.exe test --allow-read --allow-env supabase\functions\tests`
+  (about 47 tests, offline; also `deno.exe check supabase\functions\workday-checker\index.ts` and `deno.exe lint supabase\functions`).
+  `migration_sql_test.ts` runs migration 14 on PGlite (Postgres in WebAssembly, npm package cached in
+  `downloads/deno_cache`) with stand-ins for Vault and the roles: alert queue and company-picking rules.
+
+## Workday on Supabase (Edge Function `workday-checker`, LIVE since 7 Dec 2026 ~10 PM IST; first hand call: 5 companies, 81 s, 200, no 429)
+* Why: Workday answers 429 to GitHub but accepted requests from a Supabase Edge Function (AWS Mumbai IPs).
+* `supabase/functions/workday-checker/`: `workday.ts` = faithful port of `fetch_workday` (same India filter, factory
+  towns, "N Locations" job pages, unverified jobs, 2-day window, same external_id/url/location, 1 s between requests),
+  `detector.ts` = port of `detector.py`, `checker.ts` = one call's run, `http.ts` = Workday requests (429: Retry-After
+  up to 10 s, max 3 tries, then the company fails and the call stops; 15 s timeout), `db.ts` = PostgREST with the
+  service-role key the Edge runtime gives, `index.ts` = entry. Deploy with JWT verification OFF; only POST with header
+  `x-checker-secret` = the Vault secret runs (pg_cron has it; nobody types it).
+* Each call (pg_cron, every 2 min): takes the most overdue Workday company (`workday_edge_next_company`: not checked by
+  anyone for 25 min, not tried by the Edge for 25 min), checks it, and starts no new company after 70 s; Workday
+  requests stop at 90 s. Answers a JSON summary (seen in `net._http_response`). Never sends emails or push itself.
+* Any scan that did not read the whole list from the top saves only the NEW jobs it saw (alerted), closes nothing
+  and does not set last_checked_at. Big companies (Accenture-size, 2-3 min on the PC): when a company started within
+  10 s of a call (nearly the whole budget) is still cut short it gets `edge_too_big` and `edge_resume_offset`, and
+  later calls continue there (a resumed scan ignores Workday's `total` and stops at a short or empty page). The PC
+  (when on) still checks too-big ones fully every 30 min; the Edge waits 40 min after a PC check of a TOO-BIG company,
+  so both never read it at once; a PC check since the Edge's last try resets the offset. A company cut short only
+  because it started late is freed (`edge_tried_at` cleared) for the next call, not marked too big. A full Edge check
+  clears the flag. A company's very first check that does not fit is left to the PC. After a 429 (also on a job page)
+  the company stops (failed) and the call ends.
+* PC = backup: `run_workday.bat` leaves out Workday companies with `edge_checked_at` in the last 45 min, so normally it
+  does only the PSUs and the big Workday companies, plus alerts; if the Edge checker stops, it takes all over by itself.
+* Switch the Edge checker OFF: SQL editor `select cron.unschedule('workday-checker');` (the PC takes over within 45 min).
+  ON again: run `database/migration_step15_workday_timer.sql` again. Last calls:
+  `select * from cron.job_run_details order by start_time desc limit 10;` and
+  `select status_code, content, created from net._http_response order by created desc limit 10;`.
+* Capacity to watch: each summary has `seconds`, `checked`, `partial`, `cut_short` (per company) and `failed`. If most
+  calls end near 90 s and companies wait much longer than 30 min (`select name, last_checked_at, edge_checked_at,
+  edge_too_big from companies where ats_type = 'workday' order by last_checked_at;`), there are too many Workday
+  companies for one call every 2 min: add no more Workday companies before thinking about a second timer.
 
 ## Running it
 * GitHub Actions `Check career pages` (`.github/workflows/check-jobs.yml`): set to every 15 min, skips Workday and PSU.
@@ -105,7 +157,8 @@ Sign-in tested on King's phone 6 Dec 2026),
   companies took ~18 min; the 15 Workday companies of step 13 add about 3-6 min, so ~21-24 min of the 30;
   add no more Workday companies without measuring a run in `workday_log.txt`; battery power allowed since 4 Dec 2026, and re-creating the task with the command below resets that), started HIDDEN through `run_workday_hidden.vbs` (a visible window got closed and killed runs):
   `schtasks /Create /F /SC MINUTE /MO 30 /TN "MyFirstJob Workday" /TR "wscript.exe \"N:\My_project\My_First_Job\run_workday_hidden.vbs\""`.
-  Log: `workday_log.txt` (timestamped per run). Only runs while the PC is on.
+  Log: `workday_log.txt` (timestamped per run). Only runs while the PC is on. Once the Edge checker runs, the PC is
+  only the Workday backup (log line "Left out N Workday companies the Supabase checker checked in the last 45 min").
 * Manual GitHub workflows: `Probe career pages`, `Test new companies` (they commit result CSVs).
   `Test Workday access` (inputs: gap seconds, slugs (max 20, (n-1) x gap <= 25 min); no secrets, no DB) runs `test_workday_access.py`: one request per
   Workday company, prints IP, status, jobs, time, Retry-After and "OK x/n, 429 y/n"; also works on any machine with `requests`.
@@ -129,9 +182,9 @@ Tables `companies` (ats_type, ats_slug, careers_url, fetch_filter, active, last_
   jobs without a date are kept.
 
 ## Status (7 Dec 2026)
-152 companies in the database, all active (step 13 applied 7 Dec 2026): 50 Workday and 15 PSU (checked from the PC),
-87 others (GitHub). GitHub has all backend code of 7 Dec 2026 (push, keywords, factory towns, migrations 8-13;
-uploaded 7 Dec, every file checked against the PC). The App folder is not on GitHub.
+152 companies in the database, all active (step 13 applied 7 Dec 2026): 50 Workday (Supabase Edge checker, PC as
+backup), 15 PSU (PC), 87 others (GitHub). GitHub has all backend code of 7 Dec 2026 (push, keywords, factory towns,
+migrations 8-15, alert queue, Edge checker; uploaded 7 Dec night, every file checked against the PC). The App folder is not on GitHub.
 To upload: copy the changed files (never `.env`) into `downloads/my-first-job-backend` (a clone), then commit and
 push with GitHub Desktop. Or Claude uploads them itself through Claude in Chrome (Brave, extension installed 5 Dec 2026):
 github.com `.../upload/main/<folder>` page, one commit per folder; wait for "Processing your files" to finish before moving on.
@@ -139,8 +192,9 @@ GitHub's own timer starts the check only about once a day, so since 6 Dec 2026 a
 every 15 min) starts it through workflow_dispatch with a fine-grained token `cron-job-trigger` (expires 4 Jan 2027; regenerate with a longer expiry).
 
 ## Known problems
-* Workday answers 429 to GitHub's servers (works from King's PC). Need an always-on host whose IP
-  Workday accepts (test a small server before launch).
+* Workday answers 429 to GitHub's servers (works from King's PC and from Supabase Edge Functions): the Edge checker
+  above is the fix (once deployed). A rare duplicate alert line is possible when the PC and the Edge read the same
+  company at the same moment (only while the Edge is behind by 45+ min or right after it starts).
 * PSU: an extension shown only inside a PDF is not noticed; a notice with no readable last date counts as open.
   Not added: HAL, IOCL, ONGC, GAIL, RailTel, NLC, NIC, BPCL (pages unreachable or unreadable); AAI, BDL, VSSC, NPCIL,
   Coal India, RAC work but show many old or unclear notices; C-DOT had no notices to test.
@@ -154,8 +208,8 @@ every 15 min) starts it through workflow_dispatch with a fine-grained token `cro
   Reliance, ITC, HDFC Bank, Mahindra, Mercedes-Benz R&D (details in `data/step13_candidates.csv`).
   Microsoft (step 13, Eightfold) worked from the PC but answered 429 to GitHub before: if the GitHub log shows 429
   for it, set it inactive. Zoho's own jobs have no location, so it has no filter.
-* Email alerts: one email per run with new jobs (GitHub + PC runs separately). Resend free limit 100/day, 3,000/month.
-  If a send fails, the jobs are already stored, so that alert is lost (logged only).
+* Email alerts: one email per run with waiting alerts (GitHub + PC runs separately). Resend free limit 100/day,
+  3,000/month. If a send fails, the jobs are already claimed, so that alert is lost (logged only).
 * Greenhouse gives `updated_at`, not the posting date, so its "last 2 days" includes edited old jobs.
 
 ## Next steps
