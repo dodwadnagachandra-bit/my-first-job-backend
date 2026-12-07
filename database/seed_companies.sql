@@ -20,4 +20,5 @@ on conflict (ats_type, ats_slug) do nothing;
 -- 64 more companies (Amazon, Google, Wipro, HCLTech, Capgemini, Swiggy, Paytm, Cisco, Citi...) are in
 -- migration_step6.sql, which also adds the ashby / amazon / google / successfactors reader names.
 -- 40 more (25 companies and 15 PSUs) are in migration_step7.sql, which also adds the newer reader names.
+-- 32 more (17 checked from GitHub, 15 Workday from the PC) are in migration_step13_more_companies.sql.
 -- Workday companies answer "429 Too Many Requests" to GitHub's servers, so the PC checks them.
