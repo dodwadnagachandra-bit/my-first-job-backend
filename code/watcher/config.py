@@ -44,6 +44,25 @@ def load_email_settings():
     return {"api_key": api_key, "to": to, "from": sender}
 
 
+PUSH_OFF_WORDS = {"off", "0", "false", "no"}
+
+
+def load_push_settings():
+    """Settings for phone push alerts (Expo push service), or None when PUSH_ALERTS=off.
+    On by default: Supabase is always configured for a run, and with no app users nothing is sent.
+    EXPO_ACCESS_TOKEN is optional; it is only needed when "enhanced push security" is on in the Expo project."""
+    load_dotenv()
+    if os.environ.get("PUSH_ALERTS", "").strip().lower() in PUSH_OFF_WORDS:
+        return None
+    token = os.environ.get("EXPO_ACCESS_TOKEN", "").strip()
+    if token and any(char.isspace() or not char.isprintable() for char in token):
+        logging.getLogger("watcher").error(
+            "Push alerts are off: EXPO_ACCESS_TOKEN contains spaces or hidden characters. Paste it again."
+        )
+        return None
+    return {"access_token": token or None}
+
+
 def load_ats_filters():
     """ONLY_ATS limits a run to those systems; SKIP_ATS leaves those systems out."""
     return _names("ONLY_ATS"), _names("SKIP_ATS")

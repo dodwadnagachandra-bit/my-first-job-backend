@@ -173,6 +173,10 @@ INDIA_PLACES = re.compile(
     r"india(?![a-z])|\bind\b|bengaluru|bangalore|hyderabad|pune|mumbai|chennai|gurugram|gurgaon|noida|delhi|"
     r"kolkata|ahmedabad|kochi|cochin|jaipur|coimbatore|mysuru|mysore|thiruvananthapuram|trivandrum|vadodara|"
     r"nagpur|indore|bhubaneswar|chandigarh|mohali|lucknow|visakhapatnam|vizag|gandhinagar|surat|madurai|"
+    # Factory and plant towns that some companies (P&G, Unilever) write without 'India', e.g. 'Hosur Beverages
+    # Factory'. Whole words only, so 'Goa' does not match inside another word.
+    r"\b(?:goa|hosur|kandla|pondicherry|puducherry|baddi|haridwar|silvassa|daman|nashik|aurangabad|sanand|chakan|"
+    r"manesar|bhiwadi|neemrana|sriperumbudur|guwahati|dehradun|rudrapur|raipur|ranchi|patna|khopoli|taloja)\b|"
     # Arrow-style codes 'IN-KA-Mangalore' (country-state-city). Case-sensitive, so 'US-IN-Indiana' does not match;
     # not after a letter or '-' ('US-IN-FW-Fort Wayne'), and not 'IN-US-' (Indiana, 'Fort Wayne, IN-US-46801')
     r"(?-i:(?<![\w-])IN-(?!US-)[A-Z]{2}-)",

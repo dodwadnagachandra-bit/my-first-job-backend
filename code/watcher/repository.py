@@ -67,6 +67,45 @@ class SupabaseRepository:
         now = datetime.now(timezone.utc).isoformat()
         self.client.table("companies").update({"last_checked_at": now}).eq("id", company_id).execute()
 
+    # Push alerts (database/migration_step11_push_tokens.sql). The secret key bypasses row-level security.
+    def get_company_watchers(self, company_ids):
+        """company_id -> set of user_ids who ticked that company in the app (table user_companies)."""
+        ids = sorted({str(company_id) for company_id in company_ids if company_id})
+        watchers = {}
+        for i in range(0, len(ids), CHUNK_SIZE):
+            chunk = ids[i : i + CHUNK_SIZE]
+            rows = self._all_rows(
+                lambda: self.client.table("user_companies").select("user_id,company_id").in_("company_id", chunk)
+                .order("company_id").order("user_id"))
+            for row in rows:
+                watchers.setdefault(row["company_id"], set()).add(row["user_id"])
+        return watchers
+
+    def get_keyword_watchers(self):
+        """user_id -> list of role keywords the user follows at any company (table user_keywords, max 20 each)."""
+        rows = self._all_rows(
+            lambda: self.client.table("user_keywords").select("user_id,keyword").order("user_id").order("keyword"))
+        keywords = {}
+        for row in rows:
+            keywords.setdefault(row["user_id"], []).append(row["keyword"])
+        return keywords
+
+    def get_push_tokens(self, user_ids):
+        """Rows {token, user_id} of these users' phones (table push_tokens)."""
+        ids = sorted({str(user_id) for user_id in user_ids if user_id})
+        tokens = []
+        for i in range(0, len(ids), CHUNK_SIZE):
+            chunk = ids[i : i + CHUNK_SIZE]
+            tokens.extend(self._all_rows(
+                lambda: self.client.table("push_tokens").select("token,user_id").in_("user_id", chunk).order("token")))
+        return tokens
+
+    def delete_push_tokens(self, tokens):
+        """Removes phones that Expo says no longer exist (app uninstalled)."""
+        tokens = sorted(set(tokens))
+        for i in range(0, len(tokens), CHUNK_SIZE):
+            self.client.table("push_tokens").delete().in_("token", tokens[i : i + CHUNK_SIZE]).execute()
+
 
 def create_repository(url, key):
     from supabase import create_client

@@ -49,7 +49,8 @@ def run_all(repo, fetch=fetch_jobs, max_age_days=DEFAULT_MAX_AGE_DAYS, now=None,
     Government companies come last and share one time budget, so they never delay the others. The ones that do not fit
     keep their old last_checked_at and are first in the next run.
     """
-    summary = {"checked": 0, "failed": 0, "new_jobs": []}
+    # new_job_company_ids[i] is the company id of new_jobs[i] (push alerts need the id, the email only the name).
+    summary = {"checked": 0, "failed": 0, "new_jobs": [], "new_job_company_ids": []}
     companies = [company for company in repo.get_active_companies()
                  if (not only_ats or company["ats_type"] in only_ats) and company["ats_type"] not in (skip_ats or ())]
     government = psu.in_turn([company for company in companies if company["ats_type"] == "psu"])
@@ -71,4 +72,5 @@ def run_all(repo, fetch=fetch_jobs, max_age_days=DEFAULT_MAX_AGE_DAYS, now=None,
         summary["checked"] += 1
         for job in result.to_notify:
             summary["new_jobs"].append((company["name"], job))
+            summary["new_job_company_ids"].append(company["id"])
     return summary
