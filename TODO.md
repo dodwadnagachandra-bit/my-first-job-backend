@@ -1,26 +1,20 @@
 # To do
 
-## 1. Turn on email alerts (about 10 minutes)
-The code is ready on the PC (not uploaded to GitHub yet). It sends one email per run when new jobs appear.
-A and B done 6 Dec 2026 (test email arrived). Still to do: C, if not done yet.
+## 1. Renew the timer's GitHub token before 4 Jan 2027 (about 5 minutes)
+The token `cron-job-trigger` used by cron-job.org expires on 4 Jan 2027. After that the timer fails with 401.
+1. github.com: your photo, **Settings**, **Developer settings**, **Personal access tokens**, **Fine-grained tokens**,
+   `cron-job-trigger`, **Regenerate token**. Expiration: **Custom**, one year ahead. Copy the new token.
+2. cron-job.org: **Cronjobs**, **EDIT** on "My First Job check", **ADVANCED** tab, `Authorization` header =
+   `Bearer ` + new token. Then **SAVE** (Test run alone saves nothing). Check that the job is not "Inactive".
 
-### A. Resend account and key
-1. https://resend.com, **Sign up** with the Gmail that should get the alerts (the free test sender only
-   delivers to the account owner's own email until we add our own domain).
-2. **API Keys**, **Create API Key**. Name `my-first-job`, permission **Sending access**, **Add**.
-3. Copy the key (starts with `re_`, shown once). Never paste it in chat.
-
-### B. On the PC
-1. Open `.env` (this folder) in Notepad and add two lines at the end:
-   `RESEND_API_KEY=re_your_key` and `ALERT_EMAIL_TO=your_gmail`. No spaces, no quotes. Save.
-
-### C. On GitHub
-1. Repo `my-first-job-backend`, **Settings**, **Secrets and variables**, **Actions**, **New repository secret**.
-2. Name `RESEND_API_KEY`, the key as the secret, **Add secret**. Again: `ALERT_EMAIL_TO`, your Gmail.
-
-Free limit: 100 emails a day, 3,000 a month.
+## 2. Check the first runs after adding 32 companies (7 Dec 2026, about 5 minutes)
+1. PC: open `workday_log.txt`. The two newest runs should each take **under 25 minutes** (start and end times).
+   If longer, tell Claude: Motorola Solutions and P&G can be switched off first.
+2. GitHub: open the newest **Check career pages** run. If **Microsoft** shows `429`, tell Claude to switch it off
+   (`update companies set active = false where ats_type = 'eightfold' and ats_slug = 'apply.careers.microsoft.com/microsoft.com';`).
 
 ## Done
-* 6 Dec 2026: cron-job.org timer "My First Job check" starts the GitHub check every 15 minutes (test run gave 204).
-  Its GitHub token `cron-job-trigger` expires in about Dec 2027: regenerate it then and paste it into the
-  cron-job.org Authorization header (`Bearer ` + token). If the job starts failing with 401, the token expired.
+* 6 Dec 2026: cron-job.org timer "My First Job check" starts the GitHub check every 15 minutes (first scheduled 204
+  at 5:00 PM IST). cron-job.org turns a job **Inactive** after many failures: then fix it, enable it and SAVE.
+* 6 Dec 2026: email alerts on. Resend key in `.env` and in the GitHub secrets `RESEND_API_KEY`, `ALERT_EMAIL_TO`.
+  Free limit: 100 emails a day, 3,000 a month.

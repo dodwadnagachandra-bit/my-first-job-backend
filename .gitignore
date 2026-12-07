@@ -3,3 +3,4 @@ __pycache__/
 *.pyc
 workday_log.txt
 downloads/
+google-services.json
