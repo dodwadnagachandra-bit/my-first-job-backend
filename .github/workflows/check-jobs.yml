@@ -35,5 +35,8 @@ jobs:
           # Email alerts; when these secrets are not set they are empty and alerts are simply off.
           RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
           ALERT_EMAIL_TO: ${{ secrets.ALERT_EMAIL_TO }}
+          # Phone push alerts (Expo) are on by default; this optional secret is only needed when
+          # "enhanced push security" is switched on in the Expo project. Empty = not sent.
+          EXPO_ACCESS_TOKEN: ${{ secrets.EXPO_ACCESS_TOKEN }}
           MAX_AGE_DAYS: "2"
           SKIP_ATS: "workday,psu"  # these refuse GitHub servers; the PC checks them
