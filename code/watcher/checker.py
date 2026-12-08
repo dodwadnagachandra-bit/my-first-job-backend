@@ -43,11 +43,16 @@ def check_company(company, repo, fetch=fetch_jobs, max_age_days=DEFAULT_MAX_AGE_
     return result
 
 
+EDGE_CHECKED_TYPES = ("workday", "psu")  # systems that Supabase Edge checkers also check (PC = backup)
+
+
 def checked_by_edge_recently(company, backup_minutes, now=None):
-    """True for a Workday company that the Supabase Edge checker fully checked within backup_minutes
-    (companies.edge_checked_at, database/migration_step14_workday_edge.sql). The PC then leaves it alone; when the
-    Edge checker stops, edge_checked_at gets old and the PC takes the company over by itself."""
-    if not backup_minutes or company.get("ats_type") != "workday":
+    """True for a Workday or government (PSU) company that a Supabase Edge checker fully checked within
+    backup_minutes (companies.edge_checked_at; database/migration_step14_workday_edge.sql and
+    migration_step17_psu_edge.sql). The PC then leaves it alone; when the Edge checker stops, edge_checked_at gets
+    old and the PC takes the company over by itself. A company the Edge could not check fully (BEL, a failed site, a
+    PDF too heavy for the Edge) never gets a recent edge_checked_at, so the PC keeps checking it."""
+    if not backup_minutes or company.get("ats_type") not in EDGE_CHECKED_TYPES:
         return False
     checked = parse_posted(company.get("edge_checked_at"))
     now = now or datetime.now(timezone.utc)
@@ -57,21 +62,27 @@ def checked_by_edge_recently(company, backup_minutes, now=None):
 def run_all(repo, fetch=fetch_jobs, max_age_days=DEFAULT_MAX_AGE_DAYS, now=None, only_ats=None, skip_ats=None,
             backup_minutes=0):
     """Check every active company. only_ats / skip_ats are sets of ats_type names that narrow the list.
-    backup_minutes: skip Workday companies the Supabase Edge checker checked that recently (0 = check all).
+    backup_minutes: skip Workday and government companies a Supabase Edge checker checked that recently
+    (0 = check all). summary["skipped_recent"] counts the Workday ones, summary["skipped_recent_psu"] the others.
 
     Government companies come last and share one time budget, so they never delay the others. The ones that do not fit
     keep their old last_checked_at and are first in the next run.
     """
     # new_job_company_ids[i] is the company id of new_jobs[i] (push alerts need the id, the email only the name).
-    summary = {"checked": 0, "failed": 0, "new_jobs": [], "new_job_company_ids": [], "skipped_recent": 0}
+    summary = {"checked": 0, "failed": 0, "new_jobs": [], "new_job_company_ids": [], "skipped_recent": 0,
+               "skipped_recent_psu": 0}
     companies = [company for company in repo.get_active_companies()
                  if (not only_ats or company["ats_type"] in only_ats) and company["ats_type"] not in (skip_ats or ())]
-    to_check = [company for company in companies if not checked_by_edge_recently(company, backup_minutes, now)]
-    summary["skipped_recent"] = len(companies) - len(to_check)
-    if summary["skipped_recent"]:
-        log.info("Skipping %d Workday companies the Supabase checker checked in the last %d min",
-                 summary["skipped_recent"], backup_minutes)
-    companies = to_check
+    # Decided once per company (with one "now"), so the count and the list always agree.
+    now_for_skip = now or datetime.now(timezone.utc)
+    skipped = [company for company in companies if checked_by_edge_recently(company, backup_minutes, now_for_skip)]
+    skipped_ids = {id(company) for company in skipped}
+    summary["skipped_recent"] = sum(company["ats_type"] == "workday" for company in skipped)
+    summary["skipped_recent_psu"] = sum(company["ats_type"] == "psu" for company in skipped)
+    if skipped:
+        log.info("Skipping %d Workday and %d government companies the Supabase checkers checked in the last %d min",
+                 summary["skipped_recent"], summary["skipped_recent_psu"], backup_minutes)
+    companies = [company for company in companies if id(company) not in skipped_ids]
     government = psu.in_turn([company for company in companies if company["ats_type"] == "psu"])
     stop_at = float("inf")
     for company in [company for company in companies if company["ats_type"] != "psu"] + government:

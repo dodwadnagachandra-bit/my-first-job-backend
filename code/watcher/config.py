@@ -72,8 +72,9 @@ DEFAULT_WORKDAY_BACKUP_MINUTES = 45
 
 
 def load_workday_backup_minutes():
-    """WORKDAY_BACKUP_MINUTES: a run skips a Workday company that the Supabase Edge checker fully checked within
-    this many minutes (the PC is then only the backup). 0 = never skip. Default 45; a wrong value gives the default."""
+    """WORKDAY_BACKUP_MINUTES: a run skips a Workday or government (PSU) company that a Supabase Edge checker
+    (workday-checker, psu-checker) fully checked within this many minutes (the PC is then only the backup).
+    0 = never skip. Default 45; a wrong value gives the default. (The name is older than the PSU checker.)"""
     load_dotenv()
     text = os.environ.get("WORKDAY_BACKUP_MINUTES", "").strip()
     if not text:
