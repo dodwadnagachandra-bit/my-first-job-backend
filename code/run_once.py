@@ -32,6 +32,9 @@ def main():
     if summary.get("skipped_recent"):
         print(f"Left out {summary['skipped_recent']} Workday companies the Supabase checker checked "
               f"in the last {backup_minutes} min")
+    if summary.get("skipped_recent_psu"):
+        print(f"Left out {summary['skipped_recent_psu']} government (PSU) companies the Supabase checker checked "
+              f"in the last {backup_minutes} min")
     print(
         f"Checked {summary['checked']} companies, "
         f"{summary['failed']} failed, {len(summary['new_jobs'])} new jobs"
