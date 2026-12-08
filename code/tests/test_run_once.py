@@ -56,11 +56,11 @@ class OutputEncodingTests(unittest.TestCase):
 class AlertEmailTests(unittest.TestCase):
     """run_once sends one digest after the run, only when there are new jobs. Nothing real is sent."""
 
-    def _run(self, new_jobs, sent=True, pushed=None, company_ids=None, repo=None, skipped=0):
+    def _run(self, new_jobs, sent=True, pushed=None, company_ids=None, repo=None, skipped=0, skipped_psu=0):
         if company_ids is None:
             company_ids = [f"c{i}" for i in range(len(new_jobs))]
         summary = {"checked": 1, "failed": 0, "new_jobs": new_jobs, "new_job_company_ids": company_ids,
-                   "skipped_recent": skipped}
+                   "skipped_recent": skipped, "skipped_recent_psu": skipped_psu}
         self.repo = repo or FakeRunRepo()
         settings = {"api_key": "k", "to": ["me@x.test"], "from": "a@x.test"}
         raw = io.BytesIO()
@@ -110,6 +110,11 @@ class AlertEmailTests(unittest.TestCase):
         self.assertIn("Left out 47 Workday companies the Supabase checker checked in the last 45 min", text)
         _, text = self._run([])
         self.assertNotIn("Left out", text)
+
+    def test_psu_skips_are_printed_on_their_own_line(self):
+        _, text = self._run([], skipped=0, skipped_psu=13)
+        self.assertIn("Left out 13 government (PSU) companies the Supabase checker checked in the last 45 min", text)
+        self.assertNotIn("Workday companies", text)
 
 
 class AlertQueueTests(unittest.TestCase):

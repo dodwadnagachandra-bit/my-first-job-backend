@@ -104,7 +104,10 @@ class BackupSkipTests(unittest.TestCase):
             (self._company("w"), 45, False),  # never checked by the Edge (or migration not applied)
             (self._company("w", edge_checked_at="not a date"), 45, False),
             (self._company("w", edge_checked_at=minutes_ago(10)), 0, False),  # 0 = switched off
-            (self._company("g", "greenhouse", edge_checked_at=minutes_ago(1)), 45, False),  # only Workday
+            (self._company("g", "greenhouse", edge_checked_at=minutes_ago(1)), 45, False),  # only Workday + PSU
+            (self._company("p", "psu", edge_checked_at=minutes_ago(10)), 45, True),  # the PSU Edge checker (step 17)
+            (self._company("p", "psu", edge_checked_at=minutes_ago(46)), 45, False),
+            (self._company("p", "psu"), 45, False),  # BEL: the Edge never checks it fully
             (self._company("w", edge_checked_at="2026-12-07T11:55:00.12345+00:00"), 45, True),  # Supabase format
         ]
         for company, minutes, expected in cases:
@@ -126,7 +129,41 @@ class BackupSkipTests(unittest.TestCase):
             summary = run_all(repo, fetch=fetch, now=NOW, backup_minutes=45)
         self.assertEqual(checked, ["stale", "g"])
         self.assertEqual(summary["skipped_recent"], 1)
+        self.assertEqual(summary["skipped_recent_psu"], 0)
         self.assertIsNone(fresh["last_checked_at"])
+
+    def test_skip_is_decided_once_per_company(self):
+        # A company right at the 45-minute edge must not be counted as skipped and still be checked: the rule is
+        # asked once per company (here it would change its answer on a second question).
+        edge = self._company("edge", edge_checked_at=minutes_ago(45))
+        repo = FakeRepository([edge])
+        checked = []
+        answers = iter([True, False])
+        with patch("watcher.checker.checked_by_edge_recently", side_effect=lambda *a, **k: next(answers)) as rule, \
+                self.assertLogs("watcher", "INFO"):
+            summary = run_all(repo, fetch=lambda *a, **k: checked.append(a[1]) or [], backup_minutes=45)
+        self.assertEqual(rule.call_count, 1)
+        self.assertEqual((summary["skipped_recent"], checked), (1, []))
+
+    def test_run_all_skips_recent_psu_companies_and_counts_them_apart(self):
+        fresh_psu = self._company("fresh-psu", "psu", edge_checked_at=minutes_ago(5))
+        bel = self._company("bel", "psu")  # the Edge cannot read BEL, so it never gets edge_checked_at
+        fresh_wd = self._company("fresh-wd", edge_checked_at=minutes_ago(5))
+        repo = FakeRepository([fresh_psu, bel, fresh_wd])
+        checked = []
+
+        def fetch(ats_type, slug, fetch_filter=None, cutoff=None, known_ids=None):
+            checked.append(slug)
+            return []
+
+        # no file writes: psu.mark_tried / _last_tried remember tries in downloads/psu on the PC
+        with self.assertLogs("watcher", "INFO") as logs, patch("watcher.psu.mark_tried"), \
+                patch("watcher.psu._last_tried", return_value={}):
+            summary = run_all(repo, fetch=fetch, now=NOW, backup_minutes=45)
+        self.assertEqual(checked, ["bel"])
+        self.assertEqual((summary["skipped_recent"], summary["skipped_recent_psu"]), (1, 1))
+        self.assertIsNone(fresh_psu["last_checked_at"])
+        self.assertTrue(any("1 Workday and 1 government" in line for line in logs.output))
 
     def test_default_run_skips_nothing(self):
         repo = FakeRepository([self._company("w", edge_checked_at=minutes_ago(1))])
