@@ -3,7 +3,8 @@
 // The same cases run on both versions: code/tests/fixtures/workday_cases.json.
 // Network, waiting and the clock come in through WorkdayDeps, so tests run offline.
 // One addition the Python reader does not need: a scan can start at a later page (startOffset) and can stop
-// early when the Edge Function runs out of time (OutOfTimeError); it then says where to go on next time.
+// early when the Edge Function runs out of time (OutOfTimeError); it then says where to go on next time
+// (checker.ts joins such parts into one "pass" over the whole list).
 
 export interface Job {
   external_id: string;
@@ -248,7 +249,9 @@ export async function fetchWorkday(
   let offset = startOffset;
   let total: unknown = undefined; // Python: None until the first answer
   const resumed = startOffset > 0;
-  for (let page = 0; page < WORKDAY_MAX_PAGES; page++) {
+  // The page limit counts from the top of the list, so a scan spread over several calls reads the same
+  // WORKDAY_MAX_PAGES pages as the Python reader does in one go (nothing past them).
+  for (let page = Math.floor(startOffset / WORKDAY_PAGE_SIZE); page < WORKDAY_MAX_PAGES; page++) {
     if (deps.stopped?.()) throw new RateLimitedError(`Workday ${slug}: limited (429); stopping this company`);
     const pageJobs: Job[] = [];
     let postings: unknown[];
