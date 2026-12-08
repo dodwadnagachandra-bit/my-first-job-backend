@@ -105,14 +105,27 @@ Sign-in tested on King's phone 6 Dec 2026),
   service_role may call them; Vault secret `workday_checker_secret` made inside the migration),
   `migration_step15_workday_timer.sql` (pg_cron job `workday-checker`, every 2 min, calls the Edge Function with the
   secret header). Both APPLIED 7 Dec 2026 (~10 PM IST), function deployed (verify_jwt off).
-* Tests: from the `code` folder, `python -m unittest discover -s tests` (about 236 tests, all offline). Run before every commit.
+  `migration_step16_workday_big.sql` (multi-call "passes" for too-big Workday companies: `companies.edge_pass_started_at`,
+  `edge_pass_raw_jobs`, table `workday_edge_pass_ids`; functions `workday_edge_pass_save`, `workday_edge_pass_finish`,
+  `workday_edge_mark_checked`, new 4-argument `workday_edge_next_company`; re-schedules the timer with
+  `x-region: ap-south-1` + `?forceFunctionRegion=ap-south-1` (Mumbai) and a 150 s timeout). APPLIED 8 Dec 2026
+  ~8:30 AM IST, workday-checker version 2 deployed right after.
+  `migration_step17_psu_edge.sql` (`psu_edge_next_company` (leaves out BEL), `psu_checker_secret_ok`, service_role
+  only; own Vault secret `psu_checker_secret`; pg_cron `psu-checker` every 5 min, Mumbai, 150 s timeout; its header
+  has the query for stopped calls (546) and cpu_ms). Run AFTER deploying `psu-checker`.
+* Tests: from the `code` folder, `python -m unittest discover -s tests` (about 248 tests, all offline). Run before every commit.
   `tests/fixtures/workday_cases.json` = Workday cases shared by the Python reader (`tests/test_workday_port.py`) and the
   Edge Function port (`supabase/functions/tests/workday_checker_test.ts`): change both readers together.
   Edge Function tests (Deno 2 is in `downloads/deno`, its cache in `downloads/deno_cache`), from the top folder in
   PowerShell: `$env:DENO_DIR="downloads\deno_cache"; downloads\deno\deno.exe test --allow-read --allow-env supabase\functions\tests`
-  (about 47 tests, offline; also `deno.exe check supabase\functions\workday-checker\index.ts` and `deno.exe lint supabase\functions`).
+  (about 104 tests, offline; also `deno.exe check supabase\functions\workday-checker\index.ts` and `deno.exe lint supabase\functions`).
   `migration_sql_test.ts` runs migration 14 on PGlite (Postgres in WebAssembly, npm package cached in
   `downloads/deno_cache`) with stand-ins for Vault and the roles: alert queue and company-picking rules.
+  `migration16_sql_test.ts` (pass functions on PGlite, helper `pg_test_db.ts`) and `workday_pass_test.ts` (passes
+  over several calls) test migration 16. `psu_checker_test.ts` + `psu_migration_sql_test.ts` test the PSU checker.
+  PSU port: shared cases `code/tests/fixtures/psu_cases.json`, made by `python tests/fixtures/make_psu_cases.py` (from
+  `code`) from `downloads/psu_fixtures` and `downloads/psu` (those tests are skipped where the folders are missing),
+  checked by `tests/test_psu_port.py` and `psu_checker_test.ts`. Change a PSU rule in BOTH readers, then regenerate.
 
 ## Workday on Supabase (Edge Function `workday-checker`, LIVE since 7 Dec 2026 ~10 PM IST; first hand call: 5 companies, 81 s, 200, no 429)
 * Why: Workday answers 429 to GitHub but accepted requests from a Supabase Edge Function (AWS Mumbai IPs).
@@ -126,24 +139,49 @@ Sign-in tested on King's phone 6 Dec 2026),
   anyone for 25 min, not tried by the Edge for 25 min), checks it, and starts no new company after 70 s; Workday
   requests stop at 90 s. Answers a JSON summary (seen in `net._http_response`). Never sends emails or push itself.
 * Any scan that did not read the whole list from the top saves only the NEW jobs it saw (alerted), closes nothing
-  and does not set last_checked_at. Big companies (Accenture-size, 2-3 min on the PC): when a company started within
-  10 s of a call (nearly the whole budget) is still cut short it gets `edge_too_big` and `edge_resume_offset`, and
-  later calls continue there (a resumed scan ignores Workday's `total` and stops at a short or empty page). The PC
-  (when on) still checks too-big ones fully every 30 min; the Edge waits 40 min after a PC check of a TOO-BIG company,
-  so both never read it at once; a PC check since the Edge's last try resets the offset. A company cut short only
-  because it started late is freed (`edge_tried_at` cleared) for the next call, not marked too big. A full Edge check
-  clears the flag. A company's very first check that does not fit is left to the PC. After a 429 (also on a job page)
-  the company stops (failed) and the call ends.
+  and does not set last_checked_at. A company cut short only because it started late is freed (`edge_tried_at`
+  cleared) for the next call. Big companies (Citi, Accenture; 2-3 min on the PC): when a company started within 10 s
+  of a call is still cut short it gets `edge_too_big` and is read in a PASS over several calls (migration 16): each
+  call saves the new jobs it saw (alerted) and the ids it saw, the next call (about 2 min later) goes on one page
+  (20 jobs) before where the last stopped (a resumed scan ignores Workday's `total`, stops at a short or empty page,
+  and the 50-page limit counts from the top). When a pass reaches the end, a stored job is closed only if it was
+  missing in this pass AND the pass before (jobs move between pages meanwhile); then last_checked_at and
+  edge_checked_at are set. A pass older than 60 min starts again from the top. A full one-call Edge check clears the
+  flag. After a 429 (also on a job page) the company stops (failed) and the call ends; a pass then goes on later.
 * PC = backup: `run_workday.bat` leaves out Workday companies with `edge_checked_at` in the last 45 min, so normally it
-  does only the PSUs and the big Workday companies, plus alerts; if the Edge checker stops, it takes all over by itself.
+  does only the PSUs plus alerts (big companies too, once their passes finish); if the Edge checker stops, it takes
+  all over by itself.
+* Region: the timer forces Mumbai (`ap-south-1`); without it calls ran in Seoul. Mumbai IPs worked for Workday and PSUs.
 * Switch the Edge checker OFF: SQL editor `select cron.unschedule('workday-checker');` (the PC takes over within 45 min).
-  ON again: run `database/migration_step15_workday_timer.sql` again. Last calls:
+  ON again: run `database/migration_step16_workday_big.sql` again (its last part schedules the timer). Last calls:
   `select * from cron.job_run_details order by start_time desc limit 10;` and
   `select status_code, content, created from net._http_response order by created desc limit 10;`.
 * Capacity to watch: each summary has `seconds`, `checked`, `partial`, `cut_short` (per company) and `failed`. If most
   calls end near 90 s and companies wait much longer than 30 min (`select name, last_checked_at, edge_checked_at,
   edge_too_big from companies where ats_type = 'workday' order by last_checked_at;`), there are too many Workday
-  companies for one call every 2 min: add no more Workday companies before thinking about a second timer.
+  companies for one call every 2 min: add no more Workday companies before thinking about a second timer. A live pass
+  goes first in each call, so while Citi/Accenture passes run the other companies may slip to 30-40 min.
+  Pass state: `select name, edge_too_big, edge_pass_started_at, edge_resume_offset, edge_pass_raw_jobs from companies
+  where edge_too_big or edge_pass_started_at is not null;`.
+
+## PSUs on Supabase (Edge Function `psu-checker`, migration 17)
+* `supabase/functions/psu-checker/`: faithful TypeScript port of `psu*.py` + `pdf_text.py` (Python-style html.parser,
+  urllib and regex in `html_parser.ts`, `urls.ts`, `pyre.ts`, `entities.ts`; PDFs through pdf.js `npm:unpdf@2.2.3`;
+  pdf.js differs from pypdf on 2 of 95 saved PDFs, listed in `PDFJS_DIFFERENCES`), `download.ts` (http/https only,
+  private addresses refused, 15 MB cap, 429 retries), `checker.ts` = one call, `db.ts` = PostgREST, `index.ts` = entry.
+  Deployed (verify_jwt off) through a small entry file that imports `index.ts` from a fixed GitHub commit (the
+  function is too big to paste into the deploy tool); after a change: upload to GitHub, then deploy again with the
+  new commit id.
+* Each call (every 5 min): the most overdue PSU (not checked by anyone for 25 min, not tried by the Edge for 25 min),
+  at most 8 per call, no new company after 60 s, no request after 90 s, 1 s between requests. CPU budget (Supabase
+  stops a call at about 2 s CPU, HTTP 546), counted as 1.5 x measured time: 1.7 s per call, a new company only below
+  0.9 s, a notice only while 0.5 s is left (the first always), 0.9 s per PDF; PDFs over 8 MiB are never opened.
+* New notices it has no time to open are not stored (found again next call). A "heavy" PDF: the notice is stored and
+  announced without details, the company gets last_checked_at but NOT edge_checked_at, so the PC fills in the details.
+  Failed companies get no marks. BEL is left out (Deno refuses its certificate chain): the PC checks it.
+* PC = backup: `run_workday.bat` leaves out PSUs with `edge_checked_at` in the last 45 min (log line "Left out N
+  government (PSU) companies the Supabase checker checked in the last 45 min").
+* Switch OFF: `select cron.unschedule('psu-checker');` (the PC takes over within 45 min). ON again: run migration 17.
 
 ## Running it
 * GitHub Actions `Check career pages` (`.github/workflows/check-jobs.yml`): set to every 15 min, skips Workday and PSU.
@@ -192,9 +230,12 @@ GitHub's own timer starts the check only about once a day, so since 6 Dec 2026 a
 every 15 min) starts it through workflow_dispatch with a fine-grained token `cron-job-trigger` (expires 4 Jan 2027; regenerate with a longer expiry).
 
 ## Known problems
+* Big Workday companies read in passes (Citi, Accenture): a filled job closes only after two passes in a row miss it,
+  so it may stay "open" in the app about 20-60 min longer than with a PC check.
 * Workday answers 429 to GitHub's servers (works from King's PC and from Supabase Edge Functions): the Edge checker
-  above is the fix (once deployed). A rare duplicate alert line is possible when the PC and the Edge read the same
-  company at the same moment (only while the Edge is behind by 45+ min or right after it starts).
+  above is the fix (live). A rare duplicate alert line is possible when the PC and the Edge read the same
+  company at the same moment (only while the Edge is behind by 45+ min or right after it starts). For PSUs this is a
+  bit likelier: companies with a "heavy" PDF or an Edge failure are checked by both.
 * PSU: an extension shown only inside a PDF is not noticed; a notice with no readable last date counts as open.
   Not added: HAL, IOCL, ONGC, GAIL, RailTel, NLC, NIC, BPCL (pages unreachable or unreadable); AAI, BDL, VSSC, NPCIL,
   Coal India, RAC work but show many old or unclear notices; C-DOT had no notices to test.
