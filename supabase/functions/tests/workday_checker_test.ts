@@ -4,7 +4,14 @@
 //   $env:DENO_DIR="downloads\deno_cache"; downloads\deno\deno.exe test --allow-read supabase\functions\tests
 import assert from "node:assert/strict";
 import { compare } from "../workday-checker/detector.ts";
-import { type CheckerDb, type Company, type CompanyEdgeFields, inList, RestDb } from "../workday-checker/db.ts";
+import {
+  type CheckerDb,
+  type Company,
+  type CompanyEdgeFields,
+  inList,
+  type PassFinish,
+  RestDb,
+} from "../workday-checker/db.ts";
 import { checkCompany, handleRequest, runChecker } from "../workday-checker/checker.ts";
 import { type Clock, makeWorkdayDeps, type RunState } from "../workday-checker/http.ts";
 import {
@@ -307,6 +314,9 @@ class FakeDb implements CheckerDb {
   closed: { companyId: string; ids: string[] }[] = [];
   checked: string[] = [];
   updates: { companyId: string; fields: CompanyEdgeFields }[] = [];
+  passSaves: { companyId: string; newPass: boolean; seen: string[]; raw: number; nextOffset: number }[] = [];
+  passEnds: { companyId: string; seen: string[]; raw: number }[] = [];
+  passAnswer: PassFinish = { ok: true, status: "checked", closed: 2, missing_once: 1 };
   queue: Company[];
   secret = "s".repeat(40);
   constructor(companies: Company[]) {
@@ -342,6 +352,14 @@ class FakeDb implements CheckerDb {
   updateCompany(companyId: string, fields: CompanyEdgeFields) {
     this.updates.push({ companyId, fields });
     return Promise.resolve();
+  }
+  savePass(companyId: string, _triedAt: string | null, newPass: boolean, seen: string[], raw: number, nextOffset: number) {
+    this.passSaves.push({ companyId, newPass, seen, raw, nextOffset });
+    return Promise.resolve(true);
+  }
+  finishPass(companyId: string, _triedAt: string | null, seen: string[], raw: number) {
+    this.passEnds.push({ companyId, seen, raw });
+    return Promise.resolve(this.passAnswer);
   }
 }
 
@@ -381,18 +399,33 @@ function twentyJobs(from: number) {
   return Array.from({ length: 20 }, (_, i) => today(from + i));
 }
 
-Deno.test("too big (whole budget, cut short): saves new jobs for alerting, closes nothing, remembers the page", async () => {
+Deno.test("too big (whole budget, cut short): saves new jobs for alerting, closes nothing, starts a pass", async () => {
   const db = new FakeDb([]);
   db.open.set("a", new Set(["/job/India/Job-1_R1", "/job/India/Job-old_R0"]));
   const pages = [{ total: 100, jobPostings: [today(1), today(2), ...Array.from({ length: 18 }, (_, i) => today(i + 10))] }];
   const { deps } = fakeDeps({ pages, postError: (call) => call === 2 ? new OutOfTimeError() : null });
   const report = await checkCompany(company("a"), db, deps, 2, true);
-  assert.equal(report.status, "partial");
-  assert.equal(report.new_jobs, 19);
+  assert.deepEqual(report, { status: "partial", new_jobs: 19, closed: 0, next_offset: 20 });
   assert.equal(db.saved[0].alert, true);
   assert.ok(!db.saved[0].ids.includes("/job/India/Job-1_R1"));
-  assert.deepEqual([db.closed, db.checked], [[], []]);
-  assert.deepEqual(db.updates, [{ companyId: "a", fields: { edge_too_big: true, edge_resume_offset: 20 } }]);
+  assert.deepEqual([db.closed, db.checked, db.updates, db.passEnds], [[], [], [], []]);
+  assert.equal(db.passSaves.length, 1);
+  const save = db.passSaves[0];
+  assert.deepEqual([save.newPass, save.raw, save.nextOffset, save.seen.length], [true, 20, 20, 20]);
+  assert.ok(save.seen.includes("/job/India/Job-1_R1")); // known jobs count as seen too
+});
+
+Deno.test("a pass: seen ids include unverified jobs and are after the 2-day window, like the Python compare", async () => {
+  const db = new FakeDb([]);
+  const old = { ...posting(7), postedOn: "Posted 30+ Days Ago" };
+  const many = { title: "M", locationsText: "3 Locations", postedOn: "Posted Today", externalPath: "/job/x/M" };
+  const pages = [{ total: 100, jobPostings: [today(1), old, many] }];
+  const { deps } = fakeDeps({ pages, postError: (call) => call === 2 ? new OutOfTimeError() : null });
+  deps.maxDetails = 0; // the "N Locations" job stays unverified
+  await checkCompany(company("a"), db, deps, 2, true);
+  assert.deepEqual(db.passSaves[0].seen, ["/job/India/Job-1_R1", "/job/x/M"]);
+  assert.equal(db.passSaves[0].raw, 3); // the empty-feed rule counts jobs of any date
+  assert.deepEqual(db.saved[0].ids, ["/job/India/Job-1_R1"]); // unverified jobs are never stored
 });
 
 Deno.test("a small company cut short only because it started late is freed, not marked too big", async () => {
@@ -406,14 +439,65 @@ Deno.test("a small company cut short only because it started late is freed, not 
   assert.deepEqual([db.closed, db.checked], [[], []]);
 });
 
-Deno.test("a resumed scan that reached the end starts from the top next time and closes nothing", async () => {
+function inPass(id: string, offset: number, lastChecked: string | null = "2026-12-01T00:00:00Z"): Company {
+  return { ...company(id, lastChecked, offset), edge_too_big: true, edge_pass_started_at: "2026-12-08T10:00:00Z",
+    edge_tried_at: "2026-12-08T10:02:00.123456+00:00" };
+}
+
+Deno.test("a pass goes on one page before where it stopped and ends at the end of the list", async () => {
   const db = new FakeDb([]);
-  const { deps, calls } = fakeDeps({ pages: [{ total: 25, jobPostings: [today(21)] }] });
-  const report = await checkCompany(company("a", "2026-12-01T00:00:00Z", 20), db, deps);
-  assert.equal(calls.posts[0].payload.offset, 20);
-  assert.deepEqual(report, { status: "partial", new_jobs: 1, closed: 0, next_offset: null });
-  assert.deepEqual(db.updates, [{ companyId: "a", fields: { edge_resume_offset: null } }]);
-  assert.deepEqual([db.checked, db.closed], [[], []]);
+  const { deps, calls } = fakeDeps({ pages: [{ total: 0, jobPostings: twentyJobs(20) }, { jobPostings: [today(40)] }] });
+  const report = await checkCompany(inPass("a", 40), db, deps);
+  assert.deepEqual(calls.posts.map((p) => p.payload.offset), [20, 40]);
+  assert.deepEqual(report, { status: "checked", new_jobs: 21, closed: 2, missing_once: 1 }); // from the database
+  assert.equal(db.passEnds.length, 1);
+  assert.deepEqual([db.passEnds[0].seen.length, db.passEnds[0].raw], [21, 21]);
+  assert.deepEqual([db.checked, db.closed, db.passSaves], [[], [], []]); // closing is the database's job here
+});
+
+Deno.test("a pass that is not at the end yet saves its part (not a new pass)", async () => {
+  const db = new FakeDb([]);
+  const { deps } = fakeDeps({ pages: [{ jobPostings: twentyJobs(20) }],
+    postError: (call) => call === 2 ? new OutOfTimeError() : null });
+  const report = await checkCompany(inPass("a", 40), db, deps, 2, false); // also when taken late in a call
+  assert.deepEqual(report, { status: "partial", new_jobs: 20, closed: 0, next_offset: 40 });
+  assert.deepEqual(db.passSaves.map((s) => [s.newPass, s.nextOffset, s.raw]), [[false, 40, 20]]);
+});
+
+Deno.test("a pass call that gets no page read keeps its position (the overlap never moves it back)", async () => {
+  const db = new FakeDb([]);
+  const { deps } = fakeDeps({ postError: () => new OutOfTimeError() });
+  const report = await checkCompany(inPass("a", 60), db, deps, 2, false);
+  assert.deepEqual(report, { status: "partial", new_jobs: 0, closed: 0, next_offset: 60 });
+  assert.deepEqual(db.passSaves.map((s) => [s.newPass, s.nextOffset, s.raw]), [[false, 60, 0]]);
+});
+
+Deno.test("a pass end the database calls suspicious, or that another call took over, is reported as such", async () => {
+  const db = new FakeDb([]);
+  db.passAnswer = { ok: true, status: "suspicious_empty", closed: 0, missing_once: 0 };
+  let { deps } = fakeDeps({ pages: [{ jobPostings: [] }] });
+  assert.deepEqual(await checkCompany(inPass("a", 60), db, deps), { status: "suspicious_empty", new_jobs: 0, closed: 0 });
+  db.passAnswer = { ok: false };
+  ({ deps } = fakeDeps({ pages: [{ jobPostings: [] }] }));
+  const lost = await checkCompany(inPass("a", 60), db, deps);
+  assert.equal(lost.error, "taken by another call");
+});
+
+Deno.test("a pass whose overlap brings it back to the top and reads everything is a one-call full check", async () => {
+  const db = new FakeDb([]);
+  db.open.set("a", new Set(["/job/India/Job-gone_R0"]));
+  const { deps } = fakeDeps({ pages: [{ total: 1, jobPostings: [today(1)] }] });
+  assert.deepEqual(await checkCompany(inPass("a", 20), db, deps), { status: "checked", new_jobs: 1, closed: 1 });
+  assert.deepEqual([db.checked, db.passEnds], [["a"], []]);
+});
+
+Deno.test("a resumed scan never reads past the Python reader's 50 pages (1000 jobs)", async () => {
+  const { deps, calls } = fakeDeps({ pages: [{ jobPostings: twentyJobs(980) }, { jobPostings: twentyJobs(1000) }] });
+  const scan = await fetchWorkday("acme/wd1/External", "India", null, new Set(), deps, 980);
+  assert.deepEqual([calls.posts.length, scan.jobs.length, scan.complete], [1, 20, true]);
+  const none = fakeDeps({ pages: [] });
+  assert.deepEqual(await fetchWorkday("acme/wd1/External", "India", null, new Set(), none.deps, 1000),
+    { jobs: [], complete: true, nextOffset: 0 });
 });
 
 Deno.test("a resumed scan does not trust total (Workday may say 0 after the first page)", async () => {
@@ -445,13 +529,24 @@ Deno.test("once Workday limited us (429, also on a job page) no further list pag
   assert.equal(calls.posts.length, 1);
 });
 
-Deno.test("a first check that does not fit stores nothing (the PC does it) and is marked too big", async () => {
+Deno.test("a first check that does not fit starts a pass and stores its jobs as a baseline (no alerts)", async () => {
   const db = new FakeDb([]);
   const pages = [{ total: 100, jobPostings: [today(1)] }];
   const { deps } = fakeDeps({ pages, postError: (call) => call === 2 ? new OutOfTimeError() : null });
-  assert.equal((await checkCompany(company("a", null), db, deps)).status, "skipped_first_check");
-  assert.deepEqual([db.saved, db.checked], [[], []]);
-  assert.deepEqual(db.updates, [{ companyId: "a", fields: { edge_too_big: true } }]);
+  assert.deepEqual(await checkCompany(company("a", null), db, deps),
+    { status: "partial", new_jobs: 0, closed: 0, next_offset: 20 });
+  assert.deepEqual(db.saved, [{ companyId: "a", ids: ["/job/India/Job-1_R1"], alert: false }]);
+  assert.deepEqual([db.checked, db.updates], [[], []]);
+  assert.deepEqual(db.passSaves.map((s) => s.newPass), [true]);
+});
+
+Deno.test("a too-big company taken late in a call still goes on with its pass (no 'cut short')", async () => {
+  const db = new FakeDb([]);
+  const pages = [{ total: 100, jobPostings: [today(1)] }];
+  const { deps } = fakeDeps({ pages, postError: (call) => call === 2 ? new OutOfTimeError() : null });
+  const report = await checkCompany({ ...company("a"), edge_too_big: true }, db, deps, 2, false);
+  assert.equal(report.status, "partial");
+  assert.deepEqual([db.updates, db.passSaves.map((s) => s.newPass)], [[], [true]]);
 });
 
 function runDeps(byCompany: Record<string, () => unknown>, clock: ReturnType<typeof fakeClock>, perRequestMs = 0) {
@@ -526,7 +621,8 @@ Deno.test("run: the first company of a call that cannot finish is marked too big
   const summary = await runChecker(db, clock, runDeps({ c: big }, clock, 30_000));
   assert.deepEqual(summary.companies.map((c) => c.status), ["partial"]);
   // pages at offset 0 (ends 30 s) and 20 (ends 61 s) are read; the one at 40 would end after 90 s
-  assert.deepEqual(db.updates, [{ companyId: "c", fields: { edge_too_big: true, edge_resume_offset: 40 } }]);
+  assert.deepEqual(db.passSaves.map((s) => [s.companyId, s.newPass, s.nextOffset]), [["c", true, 40]]);
+  assert.deepEqual(db.updates, []);
 });
 
 Deno.test("run: nothing due gives an empty summary", async () => {
@@ -642,9 +738,36 @@ Deno.test("db: the next company comes from the function, or none", async () => {
   let rows: unknown = [company("a")];
   const { fetchFn, seen } = recordingFetch(() => rows);
   const db = new RestDb("https://p.supabase.co", "sb_secret_x", fetchFn);
-  assert.equal((await db.nextCompany(25, 40))?.id, "a");
+  assert.equal((await db.nextCompany(25, 100, 60))?.id, "a");
   assert.equal(seen[0].url, "https://p.supabase.co/rest/v1/rpc/workday_edge_next_company");
-  assert.deepEqual(JSON.parse(seen[0].init.body as string), { p_min_age_minutes: 25, p_pc_wait_minutes: 40 });
+  assert.deepEqual(JSON.parse(seen[0].init.body as string),
+    { p_min_age_minutes: 25, p_pass_gap_seconds: 100, p_pass_max_minutes: 60 });
   rows = [];
-  assert.equal(await db.nextCompany(25, 40), null);
+  assert.equal(await db.nextCompany(25, 100, 60), null);
+});
+
+Deno.test("db: full check and pass parts go through the step-16 functions", async () => {
+  let answer: unknown = null;
+  const { fetchFn, seen } = recordingFetch(() => answer);
+  const db = new RestDb("https://p.supabase.co", "sb_secret_x", fetchFn);
+  await db.markChecked("c");
+  assert.equal(seen[0].url, "https://p.supabase.co/rest/v1/rpc/workday_edge_mark_checked");
+  assert.deepEqual(JSON.parse(seen[0].init.body as string), { p_company_id: "c" });
+
+  answer = true;
+  assert.equal(await db.savePass("c", "2026-12-08T10:00:00.123456+00:00", true, ["a", "a", "b"], 3, 40), true);
+  assert.equal(seen[1].url, "https://p.supabase.co/rest/v1/rpc/workday_edge_pass_save");
+  assert.deepEqual(JSON.parse(seen[1].init.body as string), { p_company_id: "c",
+    p_tried_at: "2026-12-08T10:00:00.123456+00:00", p_new_pass: true, p_seen: ["a", "b"], p_raw_jobs: 3,
+    p_next_offset: 40 });
+  answer = false;
+  assert.equal(await db.savePass("c", null, false, [], 0, 0), false);
+
+  answer = { ok: true, status: "checked", closed: 1, missing_once: 2 };
+  assert.deepEqual(await db.finishPass("c", "t", ["x"], 1), answer);
+  assert.equal(seen[3].url, "https://p.supabase.co/rest/v1/rpc/workday_edge_pass_finish");
+  assert.deepEqual(JSON.parse(seen[3].init.body as string),
+    { p_company_id: "c", p_tried_at: "t", p_seen: ["x"], p_raw_jobs: 1 });
+  answer = null;
+  await assert.rejects(db.finishPass("c", "t", [], 0), /odd answer/);
 });
