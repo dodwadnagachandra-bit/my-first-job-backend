@@ -37,6 +37,8 @@ shared on LinkedIn/WhatsApp. This repo is the **backend job watcher**; the Andro
 * King is a recent ECE graduate in Bengaluru (IST), still learning to code. Windows PC, runs
   commands in Command Prompt from `N:\My_project\My_First_Job` (moved there 1 Dec 2026).
 * Use plain language.
+* Whenever something new comes up or a next step is suggested (a tool, service, setting, purchase, file),
+  first explain in simple words what it is and WHY it is needed, before giving the steps.
 * Give small numbered steps with exact commands and exact button names. Say how long things take.
 * Never ask him to paste secrets in chat. Never commit `.env`.
 
@@ -77,7 +79,13 @@ Keep it tidy: no walkthrough or one-time debug files. Paths below without a fold
   new jobs (old way, chosen automatically by `repo.check_alert_claims()`).
 * `watcher/notifier.py`: builds and sends ONE alert email to one address via the Resend HTTP API (subject "N new
   jobs for you: ...", grouped by company, PSU details/last date; 3 polite tries; never stops the run; never logs
-  addresses, also not inside Resend's error texts; Idempotency-Key = batch id).
+  addresses, also not inside Resend's error texts; Idempotency-Key = batch id), OR via SMTP (stdlib `smtplib`,
+  e.g. Gmail + App Password; chosen in `config.load_email_settings` when SMTP_HOST, SMTP_USER and SMTP_PASSWORD are
+  all set, wins over Resend): same subject/text/HTML (multipart/alternative), Message-ID from the batch id, port 465
+  = SSL, other ports = STARTTLS, 20 s timeout, ONE connection + login per run (`SmtpSession`); retries (max 3) only
+  connection errors and 4xx, 5xx = failed at once; a refused login (5xx, e.g. 535) logs "Gmail refused the
+  login: check SMTP_USER and the App Password" once and the run's other emails are skipped (back in the queue), as
+  when the server cannot be reached at all. Password, user and addresses are masked in every log line.
 * `watcher/email_alerts.py`: per-user alert emails (King's all-jobs digest and `ALERT_EMAIL_TO` are gone, 9 Dec 2026).
   After `claim_job_alerts()` each run queues (user, job) pairs with the push rule (`push.users_for_job`:
   `user_companies` OR `user_keywords`) through `queue_email_alerts()`, then EVERY run calls
@@ -131,7 +139,7 @@ Sign-in tested on King's phone 6 Dec 2026),
   `finish_user_email_batch`, `claim_job_alerts_json` (= `claim_job_alerts` as one JSON array, avoids the 1000-row
   limit; Python falls back to the old function when it is missing); service_role only). Tested on PGlite in
   `supabase/functions/tests/user_emails_sql_test.ts`.
-* Tests: from the `code` folder, `python -m unittest discover -s tests` (about 275 tests, all offline). Run before every commit.
+* Tests: from the `code` folder, `python -m unittest discover -s tests` (about 300 tests, all offline). Run before every commit.
   `tests/fixtures/workday_cases.json` = Workday cases shared by the Python reader (`tests/test_workday_port.py`) and the
   Edge Function port (`supabase/functions/tests/workday_checker_test.ts`): change both readers together.
   Edge Function tests (Deno 2 is in `downloads/deno`, its cache in `downloads/deno_cache`), from the top folder in
@@ -211,6 +219,11 @@ Sign-in tested on King's phone 6 Dec 2026),
   secret and in `.env` (empty = email alerts off); optional `ALERT_EMAIL_FROM` (repo secret / `.env`; default
   `onboarding@resend.dev`, which delivers only to the Resend account's own email, others are refused with 403 and
   logged per user); optional `EMAIL_ALERT_MINUTES` (60), `EMAIL_DAILY_LIMIT` (90). Resend free tier: 100 emails/day.
+  Gmail stopgap (until a domain is verified in Resend): repo secrets / `.env` `SMTP_HOST=smtp.gmail.com`,
+  `SMTP_PORT=465` (default), `SMTP_USER` = the Gmail address, `SMTP_PASSWORD` = its App Password (needs 2-Step
+  Verification; spaces are removed). All three of host/user/password set = SMTP is used instead of Resend; the From
+  is then "My First Job <SMTP_USER>" (an `ALERT_EMAIL_FROM` with another address logs a warning: Gmail replaces it).
+  Gmail allows about 500 emails/day, so the cap of 90 stays. Steps for King: `TODO.md` "Gmail sender (stopgap)".
 * Push alerts: on by default for every run (GitHub and PC); `PUSH_ALERTS=off` disables; optional repo secret / `.env`
   `EXPO_ACCESS_TOKEN` (only with Expo "enhanced push security").
 * King's PC: `run_workday.bat` (ONLY_ATS=workday,psu) every 30 min via Windows Task Scheduler (35 Workday
@@ -275,6 +288,11 @@ every 15 min) starts it through workflow_dispatch with a fine-grained token `cro
   receives emails; other users' sends fail once an hour each and expire after 48 h. Resend free limit 100/day,
   3,000/month. An email claimed by a run that stops before finishing counts as sent after 1 h (lost, never twice).
   If queuing fails after `claim_job_alerts()`, that run's email alerts are lost (logged).
+  The Gmail SMTP option reaches every address without a domain, but: Google may lock or limit an account that sends
+  automated mail (use a separate Gmail made only for this, never King's own); Google may block or challenge logins
+  from GitHub's servers (changing IPs in the USA), so the GitHub run may fail with the login hint while the PC works;
+  SMTP has no Idempotency-Key, so a try that timed out after the server took the email can, rarely, send it twice
+  (same Message-ID). Not yet tested against the real Gmail server (only offline tests with a fake server).
 * Greenhouse gives `updated_at`, not the posting date, so its "last 2 days" includes edited old jobs.
 
 ## Next steps
