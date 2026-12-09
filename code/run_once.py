@@ -70,7 +70,7 @@ def report_emails(repo, settings):
     """Sends the alert emails that are due (each user at most once per EMAIL_ALERT_MINUTES)."""
     result = send_due_emails(repo, settings)
     if result is None:
-        print("Alert emails skipped: email alerts are off (RESEND_API_KEY not set)")
+        print("Alert emails skipped: email alerts are off (neither SMTP nor RESEND_API_KEY is set)")
     elif result is False:
         print("Alert emails NOT sent (see the error above)")
     elif result["emails"]:
