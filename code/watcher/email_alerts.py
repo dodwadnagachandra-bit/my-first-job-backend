@@ -5,7 +5,7 @@
 #    only users with email alerts on (Profile > Email alerts in the app).
 # 2. send_due_emails: takes the emails due now in ONE database step shared by both machines (one email per user per
 #    EMAIL_ALERT_MINUTES, at most EMAIL_DAILY_LIMIT in 24 hours, at most 100 jobs per email: the rest wait for the
-#    user's next email), sends each through Resend (notifier.py) and
+#    user's next email), sends each through Resend or SMTP/Gmail (notifier.py) and
 #    reports back: sent (jobs leave the queue), failed (they wait for the user's next turn, so a refused address is
 #    not retried every run) or skipped (out of time: they go back at once).
 # Queue, cooldown and cap live in the database: database/migration_step18_user_emails.sql.
@@ -72,9 +72,12 @@ def _queue(alerts, repo):
     return repo.queue_email_alerts(items)
 
 
-def send_due_emails(repo, settings, post=requests.post, sleep=time.sleep, clock=time.monotonic):
+def send_due_emails(repo, settings, post=requests.post, sleep=time.sleep, clock=time.monotonic, smtp_session=None):
     """Sends the alert emails that are due now. Returns None when email alerts are off, False when the due emails
-    could not be taken from the database, else {emails, sent, failed, skipped}. Never raises."""
+    could not be taken from the database, else {emails, sent, failed, skipped}. Never raises.
+    With SMTP (settings["method"] == "smtp") all emails of the run share one connection (smtp_session; default a
+    new notifier.SmtpSession, closed at the end). When that session stops (login refused, server unreachable), the
+    remaining emails are 'skipped' (back in the queue at once), not 'failed'."""
     if not settings:
         return None
     try:
@@ -83,12 +86,26 @@ def send_due_emails(repo, settings, post=requests.post, sleep=time.sleep, clock=
         log.error("Alert emails NOT sent: the due emails could not be taken (%s: %s). %s",
                   type(error).__name__, error, MIGRATION_HINT)
         return False
+    if batches:
+        log.info("Alert emails: %d due, sending through %s", len(batches),
+                 "SMTP" if settings.get("method") == "smtp" else "Resend")
+    own_session = None
+    if settings.get("method") == "smtp" and smtp_session is None and batches:
+        smtp_session = own_session = notifier.SmtpSession(settings)
+    try:
+        return _send_batches(batches, repo, settings, post, sleep, clock, smtp_session)
+    finally:
+        if own_session is not None:
+            own_session.close()
+
+
+def _send_batches(batches, repo, settings, post, sleep, clock, smtp_session):
     result = {"emails": len(batches), "sent": 0, "failed": 0, "skipped": 0}
     start = clock()
     for index, batch in enumerate(batches):
         label = user_label(batch.get("user_id"))
         try:
-            outcome = _send_one(batch, settings, post, sleep, clock, start, index, label)
+            outcome = _send_one(batch, settings, post, sleep, clock, start, index, label, smtp_session)
         except Exception as error:  # last safety net: the other users still get theirs
             log.error("Alert email for %s NOT sent (%s)", label, type(error).__name__)
             outcome = "failed"
@@ -103,16 +120,23 @@ def send_due_emails(repo, settings, post=requests.post, sleep=time.sleep, clock=
             log.error("Could not record the alert email for %s as %s (%s: %s)", label, outcome,
                       type(error).__name__, error)
     if result["skipped"]:
-        log.warning("Alert emails: %d left for the next run (no time left in this one)", result["skipped"])
+        if smtp_session is not None and smtp_session.stopped:
+            reason = f"sending stopped: {smtp_session.stop_reason}"
+        else:
+            reason = "no time left in this one"
+        log.warning("Alert emails: %d left for the next run (%s)", result["skipped"], reason)
     return result
 
 
-def _send_one(batch, settings, post, sleep, clock, start, index, label):
+def _send_one(batch, settings, post, sleep, clock, start, index, label, smtp_session=None):
     """'sent', 'failed' or 'skipped' for one email."""
+    if smtp_session is not None and smtp_session.stopped:
+        return "skipped"  # e.g. the login was refused: every email would fail the same way
     if index:
         if clock() - start > SEND_TIME_BUDGET_SECONDS:
             return "skipped"
         sleep(SEND_GAP_SECONDS)
     sent = notifier.send_email(batch.get("email"), batch["jobs"], settings, post=post, sleep=sleep,
-                               idempotency_key=f"alert-email-{batch['batch_id']}", label=label)
+                               idempotency_key=f"alert-email-{batch['batch_id']}", label=label,
+                               smtp_session=smtp_session)
     return "sent" if sent is True else "failed"

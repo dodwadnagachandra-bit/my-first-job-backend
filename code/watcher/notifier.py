@@ -1,20 +1,28 @@
 # Email alerts: builds ONE alert email (a user's new jobs, grouped by company) and sends it to one address through
-# the Resend HTTP API. Who gets which jobs, and when, is decided in watcher/email_alerts.py.
-# Never raises into the run: a failed send is logged and reported as False (the jobs are already stored).
-# Email addresses are never logged (the GitHub run logs are public); also not inside Resend's error texts.
+# the Resend HTTP API, or through SMTP (e.g. a Gmail account with an App Password) when SMTP is configured
+# (config.load_email_settings picks the method). Who gets which jobs, and when, is decided in
+# watcher/email_alerts.py. Never raises into the run: a failed send is logged and reported as False (the jobs are
+# already stored). Email addresses and secrets are never logged (the GitHub run logs are public); also not inside
+# Resend's or smtplib's error texts.
 import html
 import logging
 import math
 import re
+import smtplib
+import ssl
 import time
 import uuid
 from collections import OrderedDict
+from email.message import EmailMessage
+from email.utils import formatdate, parseaddr
 
 import requests
 
 log = logging.getLogger("watcher")
 
 RESEND_URL = "https://api.resend.com/emails"
+SMTP_SSL_PORT = 465  # SSL from the start; every other port uses STARTTLS
+LOGIN_REFUSED_HINT = "Gmail refused the login: check SMTP_USER and the App Password"
 TIMEOUT_SECONDS = 20
 MAX_TRIES = 3
 RETRY_WAITS = (2, 5)  # seconds to wait before the 2nd and 3rd try
@@ -121,31 +129,50 @@ def _retry_wait(response, attempt):
     return min(max(value, 0), MAX_RETRY_AFTER)
 
 
-def _mask(text, secret):
-    """Hide the API key and every email address in text that is about to be logged (safety net). Resend's
-    refusal for the test sender, for example, names the account owner's address."""
-    text = text.replace(secret, "***") if secret else text
+def _mask(text, *secrets):
+    """Hide the secrets (API key, SMTP password and user) and every email address in text that is about to be
+    logged (safety net). Resend's refusal for the test sender, for example, names the account owner's address, and
+    smtplib's errors name the refused recipient."""
+    for secret in secrets:
+        if secret:
+            text = text.replace(secret, "***")
     return EMAIL_PATTERN.sub("***@***", text)
 
 
-def send_email(to, new_jobs, settings, post=requests.post, sleep=time.sleep, idempotency_key=None, label="user"):
-    """Send one alert email with new_jobs ([(company_name, job)]) to the address `to`.
-    idempotency_key: the same key for the same email (Resend then never sends it twice); default a new one.
-    label: how the logs name the receiver (never the address). Returns True when sent (or Resend is still
-    processing an earlier try), False when sending failed, None when alerts are off or there is nothing to send.
-    Never raises."""
+def _secrets(settings):
+    return settings.get("api_key"), settings.get("smtp_password"), settings.get("smtp_user")
+
+
+def send_email(to, new_jobs, settings, post=requests.post, sleep=time.sleep, idempotency_key=None, label="user",
+               smtp_session=None):
+    """Send one alert email with new_jobs ([(company_name, job)]) to the address `to`, through SMTP when
+    settings["method"] is "smtp", else through Resend.
+    idempotency_key: the same key for the same email (Resend then never sends it twice; with SMTP it becomes the
+    Message-ID); default a new one. label: how the logs name the receiver (never the address).
+    smtp_session: an SmtpSession shared by all emails of a run (one login); default a new one for this email.
+    Returns True when sent (or Resend is still processing an earlier try), False when sending failed, None when
+    alerts are off or there is nothing to send. Never raises."""
     if not new_jobs:
         return None
     if not settings:
-        log.info("Email alerts are off (RESEND_API_KEY not set)")
+        log.info("Email alerts are off (neither SMTP nor RESEND_API_KEY is set)")
         return None
     if not isinstance(to, str) or not to.strip():
         log.error("Alert email for %s NOT sent: no email address", label)
         return False
+    key = idempotency_key or str(uuid.uuid4())
     try:
-        return _send(to.strip(), new_jobs, settings, post, sleep, idempotency_key or str(uuid.uuid4()), label)
+        if settings.get("method") == "smtp":
+            if smtp_session is not None:
+                return _send_smtp(to.strip(), new_jobs, settings, smtp_session, sleep, key, label)
+            session = SmtpSession(settings)
+            try:
+                return _send_smtp(to.strip(), new_jobs, settings, session, sleep, key, label)
+            finally:
+                session.close()
+        return _send(to.strip(), new_jobs, settings, post, sleep, key, label)
     except Exception as error:  # last safety net: the run must go on
-        problem = _mask(f"{type(error).__name__}: {error}", settings.get("api_key"))
+        problem = _mask(f"{type(error).__name__}: {error}", *_secrets(settings))
         log.error("Alert email for %s NOT sent (%s)", label, problem)
         return False
 
@@ -195,4 +222,161 @@ def _send(to, new_jobs, settings, post, sleep, idempotency_key, label):
         log.warning("Alert email for %s probably sent (Resend still processing the first try)", label)
         return True
     log.error("Alert email for %s NOT sent (%s)", label, _mask(problem, api_key))  # also after the break above
+    return False
+
+
+# ---- SMTP (e.g. a Gmail account with an App Password; a stopgap until a domain is verified in Resend) ----
+
+def build_message(to, new_jobs, sender, message_key):
+    """The alert email as a MIME message: the same subject, text and HTML as the Resend email
+    (multipart/alternative). The Message-ID comes from message_key (the batch id), so every try of the same email
+    carries the same id."""
+    message = EmailMessage()
+    # A line break in a company name must not reach a header (header injection; the library would refuse it).
+    message["Subject"] = " ".join(build_subject(new_jobs).split())
+    message["From"] = sender
+    message["To"] = to
+    message["Date"] = formatdate(usegmt=True)
+    address = parseaddr(sender)[1]
+    domain = address.rpartition("@")[2] if "@" in address else "my-first-job.local"
+    local_part = re.sub(r"[^A-Za-z0-9._-]", "", message_key or "")[:200] or uuid.uuid4().hex
+    message["Message-ID"] = f"<{local_part}@{domain}>"
+    message.set_content(build_text(new_jobs))
+    message.add_alternative(build_html(new_jobs), subtype="html")
+    return message
+
+
+class SmtpSession:
+    """One SMTP connection (one login) shared by all alert emails of a run. Port 465 = SSL from the start,
+    any other port (587) = STARTTLS. After an error the connection is dropped and the next try connects again.
+    `stopped` becomes True when sending cannot work for the rest of the run (the login was refused, or the server
+    could not be reached at all); email_alerts.py then leaves the other emails for the next run."""
+
+    def __init__(self, settings, smtp_ssl=smtplib.SMTP_SSL, smtp_plain=smtplib.SMTP):
+        self.settings = settings
+        self._smtp_ssl, self._smtp_plain = smtp_ssl, smtp_plain
+        self._connection = None
+        self.stopped = False
+        self.stop_reason = ""
+        self.failed_while_connecting = False  # where the last error happened (connect/login or sending)
+
+    def _connect(self):
+        host, port = self.settings["smtp_host"], self.settings["smtp_port"]
+        context = ssl.create_default_context()  # checks the server's certificate and name
+        if port == SMTP_SSL_PORT:
+            connection = self._smtp_ssl(host, port, timeout=TIMEOUT_SECONDS, context=context)
+        else:
+            connection = self._smtp_plain(host, port, timeout=TIMEOUT_SECONDS)
+        try:
+            if port != SMTP_SSL_PORT:
+                connection.starttls(context=context)  # never log in over an unencrypted connection
+            connection.login(self.settings["smtp_user"], self.settings["smtp_password"])
+        except BaseException:
+            _close_quietly(connection)
+            raise
+        return connection
+
+    def send(self, message, to):
+        """Send one message to `to`; raises the smtplib/socket error when it fails."""
+        self.failed_while_connecting = False
+        if self._connection is None:
+            self.failed_while_connecting = True
+            self._connection = self._connect()
+            self.failed_while_connecting = False
+        try:
+            # Envelope sender = the account itself (Gmail refuses others); the From header is settings["from"].
+            self._connection.send_message(message, from_addr=self.settings["smtp_user"], to_addrs=[to])
+        except smtplib.SMTPRecipientsRefused:
+            raise  # smtplib already reset the transaction; the connection stays usable for the next email
+        except BaseException:
+            self.reset()
+            raise
+
+    def stop(self, reason):
+        self.stopped, self.stop_reason = True, reason
+        self.reset()
+
+    def reset(self):
+        if self._connection is not None:
+            _close_quietly(self._connection)
+            self._connection = None
+
+    def close(self):
+        self.reset()
+
+
+def _close_quietly(connection):
+    try:
+        connection.quit()
+    except Exception:
+        try:
+            connection.close()
+        except Exception:
+            pass
+
+
+def _smtp_code(error):
+    """The SMTP reply code inside an smtplib error, or None."""
+    if isinstance(error, smtplib.SMTPRecipientsRefused):
+        codes = [answer[0] for answer in (error.recipients or {}).values()
+                 if isinstance(answer, tuple) and answer and isinstance(answer[0], int)]
+        return max(codes) if codes else None
+    code = getattr(error, "smtp_code", None)
+    return code if isinstance(code, int) else None
+
+
+def _smtp_problem_kind(error):
+    """'login' (the server refused the login for good: stop the run), 'temporary' (try again) or 'permanent'."""
+    code = _smtp_code(error)
+    if code is not None and 400 <= code < 500:
+        return "temporary"  # 421 busy, 450/451 try later, 454 temporary login problem
+    if code is not None and code >= 500:
+        return "login" if isinstance(error, smtplib.SMTPAuthenticationError) else "permanent"
+    if isinstance(error, (smtplib.SMTPServerDisconnected, smtplib.SMTPConnectError)):
+        return "temporary"
+    if isinstance(error, smtplib.SMTPException):
+        return "permanent"  # e.g. STARTTLS or login not offered by the server: will not fix itself
+    if isinstance(error, OSError):
+        return "temporary"  # timeout, connection refused or reset, DNS, TLS handshake
+    return "permanent"
+
+
+def _send_smtp(to, new_jobs, settings, session, sleep, message_key, label):
+    secrets = _secrets(settings)
+    if session.stopped:
+        log.error("Alert email for %s NOT sent: email sending stopped earlier in this run", label)
+        return False
+    try:
+        message = build_message(to, new_jobs, settings["from"], message_key)
+    except Exception as error:  # a strange job value or address must not stop the run
+        log.error("Could not build the alert email for %s: %s", label, _mask(f"{type(error).__name__}: {error}",
+                                                                              *secrets))
+        return False
+    problem = ""
+    for attempt in range(MAX_TRIES):
+        try:
+            session.send(message, to)
+            log.info("Alert email sent to %s (%d job(s))", label, len(new_jobs))
+            return True
+        except Exception as error:
+            kind = _smtp_problem_kind(error)
+            problem = _mask(f"{type(error).__name__}: {error}", *secrets)
+        if kind == "login":
+            # Every other email would fail the same way, and repeated wrong logins can get the account locked.
+            log.error(LOGIN_REFUSED_HINT)
+            log.error("Alert email for %s NOT sent (%s); no more alert emails in this run", label, problem)
+            session.stop("the email login was refused")
+            return False
+        if kind != "temporary":
+            break  # a refused address or sender will not fix itself; do not retry
+        if attempt < MAX_TRIES - 1:
+            wait = RETRY_WAITS[min(attempt, len(RETRY_WAITS) - 1)]
+            log.warning("Alert email try %d for %s failed (%s); trying again in %.0f s", attempt + 1, label,
+                        problem, wait)
+            sleep(wait)
+    log.error("Alert email for %s NOT sent (%s)", label, problem)
+    if session.failed_while_connecting:
+        # The server could not be reached, or refused the connection or encryption: every other email would fail
+        # (and wait) the same way, so they are left for the next run.
+        session.stop("the email server could not be reached or refused the connection")
     return False
