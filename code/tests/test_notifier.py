@@ -9,7 +9,8 @@ import requests
 from watcher import config, notifier
 from watcher.models import Job
 
-SETTINGS = {"api_key": "re_SECRET_KEY_123", "to": ["king@x.test"], "from": "My First Job <onboarding@resend.dev>"}
+SETTINGS = {"api_key": "re_SECRET_KEY_123", "from": "My First Job <onboarding@resend.dev>", "cooldown_minutes": 60,
+            "daily_limit": 90}
 
 
 def job(number, title="Engineer", location="Pune", **extra):
@@ -41,10 +42,10 @@ class FakePost:
 class SubjectTests(unittest.TestCase):
     def test_counts_jobs_and_names_two_companies_plus_the_rest(self):
         new_jobs = [("Salesforce", job(1)), ("Salesforce", job(2)), ("Accenture", job(3)), ("Intel", job(4))]
-        self.assertEqual(notifier.build_subject(new_jobs), "4 new jobs: Salesforce, Accenture +1")
+        self.assertEqual(notifier.build_subject(new_jobs), "4 new jobs for you: Salesforce, Accenture +1")
 
     def test_one_job(self):
-        self.assertEqual(notifier.build_subject([("Intel", job(1))]), "1 new job: Intel")
+        self.assertEqual(notifier.build_subject([("Intel", job(1))]), "1 new job for you: Intel")
 
     def test_long_subject_is_shortened(self):
         new_jobs = [("C" * 300, job(1)), ("D", job(2))]
@@ -104,7 +105,12 @@ class DigestContentTests(unittest.TestCase):
         self.assertIn("and 7 more new jobs", html_body)
         self.assertIn(f"Acme ({notifier.MAX_JOBS})", text)
         self.assertNotIn(f"x.test/{notifier.MAX_JOBS}\n", text)
-        self.assertIn(f"{notifier.MAX_JOBS + 7} new jobs", notifier.build_subject(new_jobs))
+        self.assertIn(f"{notifier.MAX_JOBS + 7} new jobs for you", notifier.build_subject(new_jobs))
+
+    def test_footer_says_how_to_stop_the_emails(self):
+        new_jobs = [("Acme", job(1))]
+        self.assertTrue(notifier.build_text(new_jobs).endswith(notifier.FOOTER))
+        self.assertIn("Profile, Email alerts", notifier.build_html(new_jobs))
 
 
 class SendTests(unittest.TestCase):
@@ -113,11 +119,12 @@ class SendTests(unittest.TestCase):
         self.new_jobs = [("Acme", job(1)), ("Beta", job(2))]
 
     def send(self, post, settings=SETTINGS):
-        return notifier.send_digest(self.new_jobs, settings, post=post, sleep=self.sleeps.append)
+        return notifier.send_email("king@x.test", self.new_jobs, settings, post=post, sleep=self.sleeps.append)
 
     def test_sends_one_request_with_the_right_shape(self):
         post = FakePost(FakeResponse(200, '{"id": "abc"}'))
-        self.assertIs(self.send(post), True)
+        with self.assertLogs("watcher", level="INFO") as logs:
+            self.assertIs(self.send(post), True)
         self.assertEqual(len(post.calls), 1)
         url, kwargs = post.calls[0]
         self.assertEqual(url, "https://api.resend.com/emails")
@@ -126,7 +133,38 @@ class SendTests(unittest.TestCase):
         body = kwargs["json"]
         self.assertEqual(set(body), {"from", "to", "subject", "html", "text"})
         self.assertEqual(body["to"], ["king@x.test"])
-        self.assertEqual(body["subject"], "2 new jobs: Acme, Beta")
+        self.assertEqual(body["subject"], "2 new jobs for you: Acme, Beta")
+        self.assertFalse(any("king@x.test" in line for line in logs.output))  # addresses are never logged
+
+    def test_given_idempotency_key_is_used(self):
+        post = FakePost(FakeResponse(200))
+        with self.assertLogs("watcher", level="INFO"):
+            notifier.send_email("a@x.test", self.new_jobs, SETTINGS, post=post, sleep=self.sleeps.append,
+                                idempotency_key="alert-email-b1", label="user 1234abcd")
+        self.assertEqual(post.calls[0][1]["headers"]["Idempotency-Key"], "alert-email-b1")
+
+    def test_missing_address_is_a_failure_without_a_request(self):
+        for to in (None, "", "  "):
+            post = FakePost()
+            with self.assertLogs("watcher", level="ERROR"):
+                self.assertIs(notifier.send_email(to, self.new_jobs, SETTINGS, post=post), False)
+            self.assertEqual(post.calls, [])
+
+    def test_refused_address_is_logged_without_any_address_and_not_retried(self):
+        # Resend's answer for the test sender names the account owner's address; GitHub logs are public.
+        refusal = ("{\"statusCode\":403,\"message\":\"You can only send testing emails to your own email address "
+                   "(king.owner@gmail.com). To send emails to other recipients, please verify a domain\"}")
+        post = FakePost(FakeResponse(403, refusal))
+        with self.assertLogs("watcher", level="ERROR") as logs:
+            self.assertIs(notifier.send_email("friend@x.test", self.new_jobs, SETTINGS, post=post,
+                                              sleep=self.sleeps.append, label="user 1234abcd"), False)
+        self.assertEqual(len(post.calls), 1)
+        self.assertEqual(self.sleeps, [])
+        text = "\n".join(logs.output)
+        self.assertIn("user 1234abcd", text)
+        self.assertIn("HTTP 403", text)
+        self.assertNotIn("gmail.com", text)
+        self.assertNotIn("friend@x.test", text)
 
     def test_skipped_when_not_configured(self):
         post = FakePost()
@@ -137,7 +175,7 @@ class SendTests(unittest.TestCase):
 
     def test_nothing_sent_without_new_jobs(self):
         post = FakePost()
-        self.assertIsNone(notifier.send_digest([], SETTINGS, post=post, sleep=self.sleeps.append))
+        self.assertIsNone(notifier.send_email("king@x.test", [], SETTINGS, post=post, sleep=self.sleeps.append))
         self.assertEqual(post.calls, [])
 
     def test_retries_after_429_and_server_error_then_succeeds(self):
@@ -169,7 +207,7 @@ class SendTests(unittest.TestCase):
 
         post = FakePost(FakeResponse(503), FakeResponse(200))
         with self.assertLogs("watcher", level="ERROR") as logs:
-            result = notifier.send_digest(self.new_jobs, SETTINGS, post=post, sleep=broken_sleep)
+            result = notifier.send_email("king@x.test", self.new_jobs, SETTINGS, post=post, sleep=broken_sleep)
         self.assertIs(result, False)
         self.assertTrue(any("NOT sent" in line for line in logs.output))
 
@@ -228,30 +266,48 @@ class EmailSettingsTests(unittest.TestCase):
         with patch.object(config, "load_dotenv"), patch.dict(os.environ, env, clear=True):
             return config.load_email_settings()
 
-    def test_off_when_key_or_address_missing(self):
+    def test_off_when_key_missing(self):
         self.assertIsNone(self.load())
-        self.assertIsNone(self.load(RESEND_API_KEY="k"))
-        self.assertIsNone(self.load(ALERT_EMAIL_TO="a@x.test"))
-        self.assertIsNone(self.load(RESEND_API_KEY="", ALERT_EMAIL_TO="a@x.test"))  # empty GitHub secret
-        self.assertIsNone(self.load(RESEND_API_KEY="k", ALERT_EMAIL_TO=" , "))
+        self.assertIsNone(self.load(RESEND_API_KEY=""))  # empty GitHub secret
+        self.assertIsNone(self.load(RESEND_API_KEY="  "))
 
-    def test_several_addresses_and_default_sender(self):
-        settings = self.load(RESEND_API_KEY=" k ", ALERT_EMAIL_TO="a@x.test, b@x.test,")
-        self.assertEqual(settings, {"api_key": "k", "to": ["a@x.test", "b@x.test"], "from": config.DEFAULT_ALERT_FROM})
+    def test_defaults_without_alert_email_to(self):
+        settings = self.load(RESEND_API_KEY=" k ")
+        self.assertEqual(settings, {"api_key": "k", "from": config.DEFAULT_ALERT_FROM, "cooldown_minutes": 60,
+                                    "daily_limit": 90})
+
+    def test_old_alert_email_to_is_ignored_with_a_note(self):
+        with self.assertLogs("watcher", level="INFO") as logs:
+            settings = self.load(RESEND_API_KEY="k", ALERT_EMAIL_TO="a@x.test")
+        self.assertNotIn("to", settings)
+        self.assertIn("ALERT_EMAIL_TO is no longer used", logs.output[0])
+        self.assertFalse(any("a@x.test" in line for line in logs.output))
+        with self.assertLogs("watcher", level="INFO"):
+            self.assertIsNone(self.load(ALERT_EMAIL_TO="a@x.test"))  # an address alone does not switch emails on
+
+    def test_wait_and_daily_limit_settings(self):
+        settings = self.load(RESEND_API_KEY="k", EMAIL_ALERT_MINUTES=" 120 ", EMAIL_DAILY_LIMIT="50")
+        self.assertEqual((settings["cooldown_minutes"], settings["daily_limit"]), (120, 50))
+        settings = self.load(RESEND_API_KEY="k", EMAIL_ALERT_MINUTES="0", EMAIL_DAILY_LIMIT="-3")
+        self.assertEqual((settings["cooldown_minutes"], settings["daily_limit"]), (1, 0))  # 0 emails = none sent
+        with self.assertLogs("watcher", level="WARNING") as logs:
+            settings = self.load(RESEND_API_KEY="k", EMAIL_ALERT_MINUTES="hourly", EMAIL_DAILY_LIMIT="lots")
+        self.assertEqual((settings["cooldown_minutes"], settings["daily_limit"]), (60, 90))
+        self.assertEqual(len(logs.output), 2)
 
     def test_pasted_newline_around_key_is_stripped(self):
-        settings = self.load(RESEND_API_KEY="re_abc\r\n", ALERT_EMAIL_TO="a@x.test")
+        settings = self.load(RESEND_API_KEY="re_abc\r\n")
         self.assertEqual(settings["api_key"], "re_abc")
 
     def test_key_with_hidden_characters_turns_alerts_off_without_logging_it(self):
         for bad in ("re_abc\r\nxyz", "re_abc xyz", "re_abc\x07xyz"):
             with self.assertLogs("watcher", level="ERROR") as logs:
-                self.assertIsNone(self.load(RESEND_API_KEY=bad, ALERT_EMAIL_TO="a@x.test"))
+                self.assertIsNone(self.load(RESEND_API_KEY=bad))
             self.assertFalse(any("re_abc" in line for line in logs.output))
             self.assertIn("Email alerts are off", logs.output[0])
 
     def test_own_sender(self):
-        settings = self.load(RESEND_API_KEY="k", ALERT_EMAIL_TO="a@x.test", ALERT_EMAIL_FROM="Jobs <j@x.test>")
+        settings = self.load(RESEND_API_KEY="k", ALERT_EMAIL_FROM="Jobs <j@x.test>")
         self.assertEqual(settings["from"], "Jobs <j@x.test>")
 
 

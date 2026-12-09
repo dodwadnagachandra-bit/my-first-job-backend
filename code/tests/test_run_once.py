@@ -53,16 +53,23 @@ class OutputEncodingTests(unittest.TestCase):
         self.assertIn("Posts: 4", text)
 
 
-class AlertEmailTests(unittest.TestCase):
-    """run_once sends one digest after the run, only when there are new jobs. Nothing real is sent."""
+SENT_NONE = {"emails": 0, "sent": 0, "failed": 0, "skipped": 0}
 
-    def _run(self, new_jobs, sent=True, pushed=None, company_ids=None, repo=None, skipped=0, skipped_psu=0):
+
+class AlertEmailTests(unittest.TestCase):
+    """run_once queues the new jobs for each app user's email, then sends the emails that are due (every run,
+    also without new jobs). Nothing real is sent: queue_emails and send_due_emails are faked."""
+
+    def _run(self, new_jobs, sent=SENT_NONE, queued=1, pushed=None, company_ids=None, repo=None, skipped=0,
+             skipped_psu=0, settings="default"):
         if company_ids is None:
             company_ids = [f"c{i}" for i in range(len(new_jobs))]
         summary = {"checked": 1, "failed": 0, "new_jobs": new_jobs, "new_job_company_ids": company_ids,
                    "skipped_recent": skipped, "skipped_recent_psu": skipped_psu}
         self.repo = repo or FakeRunRepo()
-        settings = {"api_key": "k", "to": ["me@x.test"], "from": "a@x.test"}
+        if settings == "default":
+            settings = {"api_key": "k", "from": "a@x.test", "cooldown_minutes": 60, "daily_limit": 90}
+        self.settings = settings
         raw = io.BytesIO()
         out = io.TextIOWrapper(raw, encoding="utf-8")
         with patch.object(run_once, "load_settings", return_value=("https://x.test", "k", 2)), \
@@ -71,7 +78,8 @@ class AlertEmailTests(unittest.TestCase):
                 patch.object(run_once, "create_repository", return_value=self.repo), \
                 patch.object(run_once, "run_all", return_value=summary) as run_all, \
                 patch.object(run_once, "load_email_settings", return_value=settings), \
-                patch.object(run_once, "send_digest", return_value=sent) as send, \
+                patch.object(run_once, "queue_emails", return_value=queued) as queue, \
+                patch.object(run_once, "send_due_emails", return_value=sent) as send, \
                 patch.object(run_once, "load_push_settings", return_value={"access_token": None}), \
                 patch.object(run_once, "send_push", return_value=pushed) as send_push, \
                 patch.object(run_once.logging, "basicConfig"), \
@@ -80,29 +88,47 @@ class AlertEmailTests(unittest.TestCase):
         out.flush()
         self.send_push = send_push
         self.run_all = run_all
+        self.queue = queue
         return send, raw.getvalue().decode("utf-8")
 
-    def test_new_jobs_are_emailed_once(self):
-        jobs = [("Company A", Job(external_id="1", title="Engineer", location="Pune", url="https://x.test/1"))]
-        send, text = self._run(jobs)
-        send.assert_called_once()
-        self.assertEqual(send.call_args.args[0], jobs)
-        self.assertIn("Alert email sent", text)
+    jobs = [("Company A", Job(external_id="1", title="Engineer", location="Pune", url="https://x.test/1"))]
 
-    def test_no_new_jobs_sends_nothing(self):
+    def test_new_jobs_are_queued_then_due_emails_sent(self):
+        send, text = self._run(self.jobs, queued=2, sent={"emails": 2, "sent": 2, "failed": 0, "skipped": 0})
+        self.queue.assert_called_once_with([("c0", "Company A", self.jobs[0][1])], self.repo, self.settings)
+        send.assert_called_once_with(self.repo, self.settings)
+        self.assertIn("Alert emails: 2 job alert(s) queued for app users", text)
+        self.assertIn("Alert emails: 2 of 2 sent", text)
+
+    def test_without_new_jobs_waiting_emails_are_still_sent(self):
+        send, text = self._run([], sent={"emails": 1, "sent": 1, "failed": 0, "skipped": 0})
+        self.queue.assert_not_called()
+        send.assert_called_once()
+        self.assertIn("Alert emails: 1 of 1 sent", text)
+
+    def test_nothing_due_prints_nothing(self):
         send, text = self._run([])
-        send.assert_not_called()
+        send.assert_called_once()
         self.assertNotIn("Alert email", text)
 
-    def test_failed_send_is_reported_not_raised(self):
-        jobs = [("Company A", Job(external_id="1", title="Engineer", location="Pune", url="https://x.test/1"))]
-        _, text = self._run(jobs, sent=False)
-        self.assertIn("Alert email NOT sent", text)
+    def test_failed_and_left_over_emails_are_reported_not_raised(self):
+        _, text = self._run(self.jobs, sent={"emails": 4, "sent": 1, "failed": 2, "skipped": 1})
+        self.assertIn("Alert emails: 1 of 4 sent, 2 failed (tried again after the user's wait), "
+                      "1 left for the next run", text)
+        _, text = self._run(self.jobs, sent=False, queued=False)
+        self.assertIn("Alert emails NOT queued (see the error above)", text)
+        self.assertIn("Alert emails NOT sent (see the error above)", text)
 
     def test_alerts_off_is_reported(self):
-        jobs = [("Company A", Job(external_id="1", title="Engineer", location="Pune", url="https://x.test/1"))]
-        _, text = self._run(jobs, sent=None)
+        _, text = self._run(self.jobs, sent=None, queued=None, settings=None)
+        self.queue.assert_called_once()  # queue_emails itself does nothing when settings is None
         self.assertIn("email alerts are off", text)
+        self.assertNotIn("queued", text)
+
+    def test_missing_company_ids_are_not_queued(self):
+        _, text = self._run(self.jobs, company_ids=[])
+        self.queue.assert_not_called()
+        self.assertIn("Alert emails NOT queued: company ids missing", text)
 
     def test_backup_setting_reaches_the_run_and_skips_are_printed(self):
         _, text = self._run([], skipped=47)
@@ -124,52 +150,54 @@ class AlertQueueTests(unittest.TestCase):
     here = Job(external_id="1", title="Engineer", location="Pune", url="https://x.test/1")
     edge = Job(external_id="/job/Pune/Analyst_R9", title="Analyst", location="Pune, India", url="https://wd.test/9")
 
-    def test_waiting_alerts_from_every_checker_are_sent_once(self):
+    def test_waiting_alerts_from_every_checker_are_queued_once(self):
         repo = FakeRunRepo(claims=True, claimed=[("c0", "Company A", self.here), ("w1", "Visa", self.edge)])
-        send, text = self._run([("Company A", self.here)], repo=repo,
-                               pushed={"phones": 1, "sent": 1, "failed": 0, "removed": 0})
+        _, text = self._run([("Company A", self.here)], repo=repo,
+                            pushed={"phones": 1, "sent": 1, "failed": 0, "removed": 0})
         self.assertEqual(repo.claim_calls, 1)
-        self.assertEqual(send.call_args.args[0], [("Company A", self.here), ("Visa", self.edge)])
+        self.assertEqual(self.queue.call_args.args[0], repo.claimed)
         self.assertEqual(self.send_push.call_args.args[0], repo.claimed)
         self.assertIn("Alerts to send: 2 new job(s), 1 of them found by the Supabase checker", text)
         self.assertIn("ALSO NEW: Visa - Analyst (Pune, India) https://wd.test/9", text)
         self.assertNotIn("ALSO NEW: Company A", text)  # already printed as NEW
 
-    def test_edge_alerts_are_sent_even_when_this_run_found_nothing(self):
+    def test_edge_alerts_are_queued_even_when_this_run_found_nothing(self):
         repo = FakeRunRepo(claims=True, claimed=[("w1", "Visa", self.edge)])
-        send, text = self._run([], repo=repo)
-        send.assert_called_once()
-        self.assertIn("Alert email sent", text)
+        self._run([], repo=repo)
+        self.queue.assert_called_once()
 
-    def test_nothing_waiting_sends_nothing(self):
+    def test_nothing_waiting_queues_and_pushes_nothing(self):
         send, text = self._run([("Company A", self.here)], repo=FakeRunRepo(claims=True, claimed=[]))
-        send.assert_not_called()  # e.g. another run took this job first
+        self.queue.assert_not_called()  # e.g. another run took this job first
         self.send_push.assert_not_called()
+        send.assert_called_once()  # emails held back from earlier runs may be due
         self.assertNotIn("Alert", text)
 
-    def test_queue_error_sends_nothing_and_keeps_the_alerts_waiting(self):
+    def test_queue_error_queues_nothing_and_keeps_the_alerts_waiting(self):
         repo = FakeRunRepo(claims=True, error=RuntimeError("database down"))
         with self.assertLogs("watcher", "ERROR"):
             send, text = self._run([("Company A", self.here)], repo=repo)
-        send.assert_not_called()
+        self.queue.assert_not_called()
         self.send_push.assert_not_called()
+        send.assert_called_once()  # harmless: it reports its own error if the database is down
         self.assertIn("Alerts NOT sent: the waiting alerts could not be read", text)
 
-    def test_without_the_queue_only_this_runs_jobs_are_sent(self):
+    def test_without_the_queue_only_this_runs_jobs_are_queued(self):
         repo = FakeRunRepo(claims=False, claimed=[("w1", "Visa", self.edge)])
-        send, _ = self._run([("Company A", self.here)], repo=repo)
+        self._run([("Company A", self.here)], repo=repo)
         self.assertEqual(repo.claim_calls, 0)
-        self.assertEqual(send.call_args.args[0], [("Company A", self.here)])
+        self.assertEqual(self.queue.call_args.args[0], [("c0", "Company A", self.here)])
 
 
 class PushAlertTests(unittest.TestCase):
-    """run_once sends push alerts after the email, with the company id of each new job. Nothing real is sent."""
+    """run_once sends push alerts with the company id of each new job. Nothing real is sent."""
 
     _run = AlertEmailTests._run  # same faked run (also fakes the push)
     jobs = [("Company A", Job(external_id="1", title="Engineer", location="Pune", url="https://x.test/1"))]
 
     def test_push_gets_company_ids_and_repo_even_when_email_failed(self):
-        _, text = self._run(self.jobs, sent=False, pushed={"phones": 2, "sent": 2, "failed": 0, "removed": 1})
+        _, text = self._run(self.jobs, sent=False, queued=False,
+                            pushed={"phones": 2, "sent": 2, "failed": 0, "removed": 1})
         self.send_push.assert_called_once()
         alerts, repo, settings = self.send_push.call_args.args
         self.assertEqual(alerts, [("c0", "Company A", self.jobs[0][1])])

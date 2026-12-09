@@ -54,14 +54,36 @@ class ClaimTests(unittest.TestCase):
              "location": None, "apply_url": "https://wd.test/1", "posted_at": "2026-12-07T00:00:00+00:00",
              "details": None, "last_date": None}])
         claimed = SupabaseRepository(client).claim_job_alerts()
-        client.rpc.assert_called_once_with("claim_job_alerts", {"p_max_age_hours": ALERT_MAX_AGE_HOURS})
+        # one JSON array (migration step 18), so no row limit can cut off claimed jobs
+        client.rpc.assert_called_once_with("claim_job_alerts_json", {"p_max_age_hours": ALERT_MAX_AGE_HOURS})
         self.assertEqual(claimed, [("w1", "Visa", Job(external_id="/job/Pune/A_1", title="Analyst", location="",
                                                       url="https://wd.test/1", posted_at="2026-12-07T00:00:00+00:00"))])
 
     def test_nothing_waiting(self):
         client = MagicMock()
-        client.rpc.return_value.execute.return_value = SimpleNamespace(data=None)
+        client.rpc.return_value.execute.return_value = SimpleNamespace(data=[])
         self.assertEqual(SupabaseRepository(client).claim_job_alerts(), [])
+
+    def test_falls_back_to_the_old_function_before_migration_18(self):
+        client = MagicMock()
+        row = {"company_id": "w1", "company_name": "Visa", "external_id": "1", "title": "Analyst"}
+        old = MagicMock()
+        old.execute.return_value = SimpleNamespace(data=[row])
+        new = MagicMock()
+        new.execute.side_effect = RuntimeError("PGRST202 Could not find the function claim_job_alerts_json")
+        client.rpc.side_effect = lambda name, args: new if name == "claim_job_alerts_json" else old
+        with self.assertLogs("watcher", "WARNING") as logs:
+            claimed = SupabaseRepository(client).claim_job_alerts()
+        self.assertEqual([(c, n, j.external_id) for c, n, j in claimed], [("w1", "Visa", "1")])
+        self.assertEqual([call.args[0] for call in client.rpc.call_args_list],
+                         ["claim_job_alerts_json", "claim_job_alerts"])
+        self.assertIn("migration_step18", logs.output[0])
+        # a strange answer (not a list) also uses the old function; nothing claimed is handed out twice
+        new.execute.side_effect = None
+        new.execute.return_value = SimpleNamespace(data=None)
+        old.execute.return_value = SimpleNamespace(data=None)
+        with self.assertLogs("watcher", "WARNING"):
+            self.assertEqual(SupabaseRepository(client).claim_job_alerts(), [])
 
     def test_queue_check_finds_the_column_or_falls_back(self):
         client = MagicMock()
