@@ -273,8 +273,8 @@ class EmailSettingsTests(unittest.TestCase):
 
     def test_defaults_without_alert_email_to(self):
         settings = self.load(RESEND_API_KEY=" k ")
-        self.assertEqual(settings, {"api_key": "k", "from": config.DEFAULT_ALERT_FROM, "cooldown_minutes": 60,
-                                    "daily_limit": 90})
+        self.assertEqual(settings, {"method": "resend", "api_key": "k", "from": config.DEFAULT_ALERT_FROM,
+                                    "cooldown_minutes": 60, "daily_limit": 90})
 
     def test_old_alert_email_to_is_ignored_with_a_note(self):
         with self.assertLogs("watcher", level="INFO") as logs:
