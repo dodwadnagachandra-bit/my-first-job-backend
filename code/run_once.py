@@ -4,7 +4,7 @@ import sys
 from watcher.checker import run_all
 from watcher.config import (load_ats_filters, load_email_settings, load_push_settings, load_settings,
                             load_workday_backup_minutes)
-from watcher.notifier import send_digest
+from watcher.email_alerts import queue_emails, send_due_emails
 from watcher.push import send_push
 from watcher.repository import create_repository
 
@@ -44,19 +44,42 @@ def main():
         if job.details:
             print(f"       {job.details}")
     alerts = collect_alerts(summary, repo, claims)
+    email_settings = load_email_settings()
     if alerts is None:
         print("Alerts NOT sent: the waiting alerts could not be read (see the error above); the next run tries again")
+    elif alerts:
+        report_email_queue(alerts, repo, email_settings)
+        report_push(alerts, repo)
+    # Every run, also without new jobs: emails held back by a user's one-hour wait go out once it is over.
+    report_emails(repo, email_settings)
+
+
+def report_email_queue(alerts, repo, settings):
+    """Puts the new jobs in the email queue of each user who wants them (sent by report_emails)."""
+    if any(company_id is None for company_id, _, _ in alerts):
+        print("Alert emails NOT queued: company ids missing for the new jobs")
         return
-    if not alerts:
-        return
-    sent = send_digest([(name, job) for _, name, job in alerts], load_email_settings())
-    if sent is True:
-        print("Alert email sent")
-    elif sent is False:
-        print("Alert email NOT sent (see the error above)")
-    else:
-        print("Alert email skipped: email alerts are off")
-    report_push(alerts, repo)
+    queued = queue_emails(alerts, repo, settings)
+    if queued is False:
+        print("Alert emails NOT queued (see the error above)")
+    elif queued is not None:
+        print(f"Alert emails: {queued} job alert(s) queued for app users")  # one per (user, job)
+
+
+def report_emails(repo, settings):
+    """Sends the alert emails that are due (each user at most once per EMAIL_ALERT_MINUTES)."""
+    result = send_due_emails(repo, settings)
+    if result is None:
+        print("Alert emails skipped: email alerts are off (RESEND_API_KEY not set)")
+    elif result is False:
+        print("Alert emails NOT sent (see the error above)")
+    elif result["emails"]:
+        line = f"Alert emails: {result['sent']} of {result['emails']} sent"
+        if result["failed"]:
+            line += f", {result['failed']} failed (tried again after the user's wait)"
+        if result["skipped"]:
+            line += f", {result['skipped']} left for the next run"
+        print(line)
 
 
 def collect_alerts(summary, repo, claims):
@@ -69,7 +92,7 @@ def collect_alerts(summary, repo, claims):
     if not claims:
         ids = summary.get("new_job_company_ids") or []
         if len(ids) != len(summary["new_jobs"]):
-            ids = [None] * len(summary["new_jobs"])  # report_push says so; the email still goes
+            ids = [None] * len(summary["new_jobs"])  # report_push and report_email_queue say so
         return [(company_id, name, job) for company_id, (name, job) in zip(ids, summary["new_jobs"])]
     try:
         alerts = repo.claim_job_alerts()
@@ -88,7 +111,8 @@ def collect_alerts(summary, repo, claims):
 
 
 def report_push(alerts, repo):
-    """Phone alerts for the users who ticked the companies with new jobs (after the email; never stops the run)."""
+    """Phone alerts for the users who ticked the companies with new jobs or follow matching roles (never stops
+    the run)."""
     if any(company_id is None for company_id, _, _ in alerts):
         print("Push alerts NOT sent: company ids missing for the new jobs")
         return
