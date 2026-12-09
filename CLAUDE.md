@@ -46,7 +46,8 @@ Top folder: `code/` (all Python), `data/` (CSV lists and results), `database/` (
 `App/` (Android app, Expo SDK 58 + TypeScript + React Navigation; part 1 = "Latest jobs" screen; part 2 (6 Dec 2026) =
 email-code sign-in (Supabase Auth, session in AsyncStorage), first-time steps "What roles?" (optional) then company
 picker (finished = at least one role OR company saved; `src/lib/routing.ts`), tabs Jobs
-("My companies"/"My roles"/"PSU"/"All"; PSU cards light orange) + Profile, push alerts (expo-notifications; need a
+("My companies"/"My roles"/"PSU"/"All"; PSU cards light orange) + Profile (has "Email alerts" on/off, table
+`user_settings`, migration 18), push alerts (expo-notifications; need a
 development build, `eas.json`, package `com.myfirstjob.app`; not in Expo Go; `npm start` = Expo Go,
 `npm run start:dev` = development build; `App\.env` may hold only the two EXPO_PUBLIC_SUPABASE_ settings, metro checks),
 look from `App/design` (Inter, `src/theme.ts`); see `App/README.md`. Own `App/.env`
@@ -70,11 +71,21 @@ Keep it tidy: no walkthrough or one-time debug files. Paths below without a fold
   first-check jobs and closed notices are stored as already announced (column default now()). Each Python run (GitHub
   and PC) calls `claim_job_alerts()` once at the end: it marks ALL waiting jobs as sent in one database step (so GitHub
   and the PC never send the same job) and returns the open ones waiting at most 48 h (`jobs.alert_queued_at`, stamped
-  by a trigger each time a job enters the queue, so a job that closed and came back is announced again); the run sends ONE email +
-  push for them, also for jobs the Supabase checker found. Before migration 14 is applied, a run alerts only its own
+  by a trigger each time a job enters the queue, so a job that closed and came back is announced again); the run sends push for
+  them and puts each job into the email queue of every app user who wants it (migration 18), also for jobs the
+  Supabase checker found. Before migration 14 is applied, a run alerts only its own
   new jobs (old way, chosen automatically by `repo.check_alert_claims()`).
-* `watcher/notifier.py`: one digest email of the run's alerts via the Resend HTTP API (called by `run_once.py`;
-  3 polite tries, never stops the run). If sending fails the jobs are already claimed, so that alert is lost (logged).
+* `watcher/notifier.py`: builds and sends ONE alert email to one address via the Resend HTTP API (subject "N new
+  jobs for you: ...", grouped by company, PSU details/last date; 3 polite tries; never stops the run; never logs
+  addresses, also not inside Resend's error texts; Idempotency-Key = batch id).
+* `watcher/email_alerts.py`: per-user alert emails (King's all-jobs digest and `ALERT_EMAIL_TO` are gone, 9 Dec 2026).
+  After `claim_job_alerts()` each run queues (user, job) pairs with the push rule (`push.users_for_job`:
+  `user_companies` OR `user_keywords`) through `queue_email_alerts()`, then EVERY run calls
+  `claim_user_email_batches()` and sends one email per due user to their sign-in address (Supabase Auth, read only
+  inside the function): at most one per user per `EMAIL_ALERT_MINUTES` (60), at most `EMAIL_DAILY_LIMIT` (90) in 24 h
+  for all runs together, max 30 per run, max 100 jobs per email (the rest wait for the next one), 0.6 s apart, no new
+  email after 180 s. Outcome via `finish_user_email_batch()`: sent / failed (retried after the user's wait) / skipped.
+  Queued jobs expire 48 h after the job was found or when closed. Profile > "Email alerts" switches it off.
 * `watcher/push.py`: phone push alerts via the Expo push API (after the email in `run_once.py`; never stops the run).
   ONE notification per phone per run, for jobs of the user's companies (`user_companies`) OR titles matching their
   role keywords (`user_keywords`, rule in `watcher/keywords.py` = `App/src/lib/keywords.ts`). 100 per request,
@@ -112,13 +123,20 @@ Sign-in tested on King's phone 6 Dec 2026),
   ~8:30 AM IST, workday-checker version 2 deployed right after.
   `migration_step17_psu_edge.sql` (`psu_edge_next_company` (leaves out BEL), `psu_checker_secret_ok`, service_role
   only; own Vault secret `psu_checker_secret`; pg_cron `psu-checker` every 5 min, Mumbai, 150 s timeout; its header
-  has the query for stopped calls (546) and cpu_ms). Run AFTER deploying `psu-checker`.
-* Tests: from the `code` folder, `python -m unittest discover -s tests` (about 248 tests, all offline). Run before every commit.
+  has the query for stopped calls (546) and cpu_ms). Run AFTER deploying `psu-checker`. APPLIED 8 Dec 2026.
+  `migration_step18_user_emails.sql` (per-user alert emails: `user_settings` (own row, RLS), backend-only
+  `email_alert_queue` + `email_batches`; security-definer functions `queue_email_alerts`, `claim_user_email_batches`
+  (advisory lock = one claim at a time, cooldown, daily cap, tidy-up; one answer row per email with the jobs as a JSON
+  array; users whose last email failed go last; an email claimed but not finished within 1 h counts as sent),
+  `finish_user_email_batch`, `claim_job_alerts_json` (= `claim_job_alerts` as one JSON array, avoids the 1000-row
+  limit; Python falls back to the old function when it is missing); service_role only). Tested on PGlite in
+  `supabase/functions/tests/user_emails_sql_test.ts`.
+* Tests: from the `code` folder, `python -m unittest discover -s tests` (about 275 tests, all offline). Run before every commit.
   `tests/fixtures/workday_cases.json` = Workday cases shared by the Python reader (`tests/test_workday_port.py`) and the
   Edge Function port (`supabase/functions/tests/workday_checker_test.ts`): change both readers together.
   Edge Function tests (Deno 2 is in `downloads/deno`, its cache in `downloads/deno_cache`), from the top folder in
   PowerShell: `$env:DENO_DIR="downloads\deno_cache"; downloads\deno\deno.exe test --allow-read --allow-env supabase\functions\tests`
-  (about 104 tests, offline; also `deno.exe check supabase\functions\workday-checker\index.ts` and `deno.exe lint supabase\functions`).
+  (about 116 tests, offline; also `deno.exe check supabase\functions\workday-checker\index.ts` and `deno.exe lint supabase\functions`).
   `migration_sql_test.ts` runs migration 14 on PGlite (Postgres in WebAssembly, npm package cached in
   `downloads/deno_cache`) with stand-ins for Vault and the roles: alert queue and company-picking rules.
   `migration16_sql_test.ts` (pass functions on PGlite, helper `pg_test_db.ts`) and `workday_pass_test.ts` (passes
@@ -182,13 +200,17 @@ Sign-in tested on King's phone 6 Dec 2026),
 * PC = backup: `run_workday.bat` leaves out PSUs with `edge_checked_at` in the last 45 min (log line "Left out N
   government (PSU) companies the Supabase checker checked in the last 45 min").
 * Switch OFF: `select cron.unschedule('psu-checker');` (the PC takes over within 45 min). ON again: run migration 17.
+* LIVE since 8 Dec 2026 ~10 PM IST. 9 Dec: overnight 168 checks, 0 failed, no 546; PDF reading verified live by
+  blanking the details of 4 old open notices (BHEL + ECIL PDFs, 2 DRDO pages with PDFs): the Edge re-read all 4 with
+  exactly the PC's details and sent no alert (call cpu_ms 922). PC log shows "Left out 14 government (PSU) companies".
 
 ## Running it
 * GitHub Actions `Check career pages` (`.github/workflows/check-jobs.yml`): set to every 15 min, skips Workday and PSU.
   Secrets `SUPABASE_URL`, `SUPABASE_SECRET_KEY` are set on the repo. Repo is public (free minutes).
-* Email alerts: `RESEND_API_KEY` and `ALERT_EMAIL_TO` (commas for several) as repo secrets and in `.env`; optional
-  `ALERT_EMAIL_FROM` (default `onboarding@resend.dev`, which delivers only to the Resend account's own email).
-  Either one empty = alerts off. Resend free tier: 100 emails/day; one email per run, only when there are new jobs.
+* Email alerts: each app user gets their own matching jobs (see `watcher/email_alerts.py`). `RESEND_API_KEY` as repo
+  secret and in `.env` (empty = email alerts off); optional `ALERT_EMAIL_FROM` (repo secret / `.env`; default
+  `onboarding@resend.dev`, which delivers only to the Resend account's own email, others are refused with 403 and
+  logged per user); optional `EMAIL_ALERT_MINUTES` (60), `EMAIL_DAILY_LIMIT` (90). Resend free tier: 100 emails/day.
 * Push alerts: on by default for every run (GitHub and PC); `PUSH_ALERTS=off` disables; optional repo secret / `.env`
   `EXPO_ACCESS_TOKEN` (only with Expo "enhanced push security").
 * King's PC: `run_workday.bat` (ONLY_ATS=workday,psu) every 30 min via Windows Task Scheduler (35 Workday
@@ -249,8 +271,10 @@ every 15 min) starts it through workflow_dispatch with a fine-grained token `cro
   Reliance, ITC, HDFC Bank, Mahindra, Mercedes-Benz R&D (details in `data/step13_candidates.csv`).
   Microsoft (step 13, Eightfold) worked from the PC but answered 429 to GitHub before: if the GitHub log shows 429
   for it, set it inactive. Zoho's own jobs have no location, so it has no filter.
-* Email alerts: one email per run with waiting alerts (GitHub + PC runs separately). Resend free limit 100/day,
-  3,000/month. If a send fails, the jobs are already claimed, so that alert is lost (logged only).
+* Email alerts: until a domain is verified in Resend (then set `ALERT_EMAIL_FROM`), only King's own address
+  receives emails; other users' sends fail once an hour each and expire after 48 h. Resend free limit 100/day,
+  3,000/month. An email claimed by a run that stops before finishing counts as sent after 1 h (lost, never twice).
+  If queuing fails after `claim_job_alerts()`, that run's email alerts are lost (logged).
 * Greenhouse gives `updated_at`, not the posting date, so its "last 2 days" includes edited old jobs.
 
 ## Next steps
