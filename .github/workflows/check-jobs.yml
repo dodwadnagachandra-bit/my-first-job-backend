@@ -36,6 +36,13 @@ jobs:
           RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
           # Optional sender with your own verified domain; empty = Resend's test sender (only reaches your own email).
           ALERT_EMAIL_FROM: ${{ secrets.ALERT_EMAIL_FROM }}
+          # Optional: send the alert emails through Gmail (SMTP) instead of Resend, a stopgap until a domain is
+          # verified in Resend. Used only when SMTP_HOST, SMTP_USER and SMTP_PASSWORD are all set (then it wins over
+          # Resend); empty = Resend as before. SMTP_PORT: 465 (default) or 587. SMTP_PASSWORD = Gmail App Password.
+          SMTP_HOST: ${{ secrets.SMTP_HOST }}
+          SMTP_PORT: ${{ secrets.SMTP_PORT }}
+          SMTP_USER: ${{ secrets.SMTP_USER }}
+          SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
           # Phone push alerts (Expo) are on by default; this optional secret is only needed when
           # "enhanced push security" is switched on in the Expo project. Empty = not sent.
           EXPO_ACCESS_TOKEN: ${{ secrets.EXPO_ACCESS_TOKEN }}
