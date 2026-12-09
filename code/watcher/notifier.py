@@ -1,8 +1,11 @@
-# Email alerts: builds ONE digest email of the new jobs found in a run and sends it through the Resend HTTP API.
+# Email alerts: builds ONE alert email (a user's new jobs, grouped by company) and sends it to one address through
+# the Resend HTTP API. Who gets which jobs, and when, is decided in watcher/email_alerts.py.
 # Never raises into the run: a failed send is logged and reported as False (the jobs are already stored).
+# Email addresses are never logged (the GitHub run logs are public); also not inside Resend's error texts.
 import html
 import logging
 import math
+import re
 import time
 import uuid
 from collections import OrderedDict
@@ -19,13 +22,16 @@ MAX_RETRY_AFTER = 30  # never wait longer than this, whatever Retry-After says
 MAX_JOBS = 100  # jobs listed in one email; the rest become "and N more"
 MAX_SUBJECT = 120
 LAST_DATE_PREFIX = "Last date to apply"
+FOOTER = ("Sent by My First Job because email alerts are on in the app. "
+          "To stop them: open the app, Profile, Email alerts.")
+EMAIL_PATTERN = re.compile(r"[^\s@()<>\"',;:]+@[^\s@()<>\"',;:]+")
 
 
 def build_subject(new_jobs):
-    """'3 new jobs: Salesforce, Accenture +1' (the +N counts the other companies)."""
+    """'3 new jobs for you: Salesforce, Accenture +1' (the +N counts the other companies)."""
     companies = list(OrderedDict.fromkeys(name for name, _ in new_jobs))
     count = len(new_jobs)
-    subject = f"{count} new job{'s' if count != 1 else ''}: {', '.join(companies[:2])}"
+    subject = f"{count} new job{'s' if count != 1 else ''} for you: {', '.join(companies[:2])}"
     if len(companies) > 2:
         subject += f" +{len(companies) - 2}"
     if len(subject) > MAX_SUBJECT:
@@ -72,7 +78,7 @@ def build_text(new_jobs):
         lines.append("")
     if more:
         lines.append(f"...and {more} more new jobs.")
-    lines.append("Sent by My First Job.")
+    lines.append(FOOTER)
     return "\n".join(lines)
 
 
@@ -97,7 +103,7 @@ def build_html(new_jobs):
         parts.append("</ul>")
     if more:
         parts.append(f"<p>...and {more} more new jobs.</p>")
-    parts.append('<p style="color:#888">Sent by My First Job.</p></div>')
+    parts.append(f'<p style="color:#888">{esc(FOOTER)}</p></div>')
     return "".join(parts)
 
 
@@ -116,44 +122,52 @@ def _retry_wait(response, attempt):
 
 
 def _mask(text, secret):
-    """Hide the API key in text that is about to be logged (safety net)."""
-    return text.replace(secret, "***") if secret else text
+    """Hide the API key and every email address in text that is about to be logged (safety net). Resend's
+    refusal for the test sender, for example, names the account owner's address."""
+    text = text.replace(secret, "***") if secret else text
+    return EMAIL_PATTERN.sub("***@***", text)
 
 
-def send_digest(new_jobs, settings, post=requests.post, sleep=time.sleep):
-    """Send one digest email. Returns True when sent (or Resend is still processing an earlier try),
-    False when sending failed, None when alerts are off or there is nothing to send. Never raises."""
+def send_email(to, new_jobs, settings, post=requests.post, sleep=time.sleep, idempotency_key=None, label="user"):
+    """Send one alert email with new_jobs ([(company_name, job)]) to the address `to`.
+    idempotency_key: the same key for the same email (Resend then never sends it twice); default a new one.
+    label: how the logs name the receiver (never the address). Returns True when sent (or Resend is still
+    processing an earlier try), False when sending failed, None when alerts are off or there is nothing to send.
+    Never raises."""
     if not new_jobs:
         return None
     if not settings:
-        log.info("Email alerts are off (RESEND_API_KEY or ALERT_EMAIL_TO not set)")
+        log.info("Email alerts are off (RESEND_API_KEY not set)")
         return None
+    if not isinstance(to, str) or not to.strip():
+        log.error("Alert email for %s NOT sent: no email address", label)
+        return False
     try:
-        return _send(new_jobs, settings, post, sleep)
+        return _send(to.strip(), new_jobs, settings, post, sleep, idempotency_key or str(uuid.uuid4()), label)
     except Exception as error:  # last safety net: the run must go on
         problem = _mask(f"{type(error).__name__}: {error}", settings.get("api_key"))
-        log.error("Alert email NOT sent (%s). The new jobs are stored but this alert is lost.", problem)
+        log.error("Alert email for %s NOT sent (%s)", label, problem)
         return False
 
 
-def _send(new_jobs, settings, post, sleep):
+def _send(to, new_jobs, settings, post, sleep, idempotency_key, label):
     api_key = settings["api_key"]
     try:
         payload = {
             "from": settings["from"],
-            "to": settings["to"],
+            "to": [to],
             "subject": build_subject(new_jobs),
             "html": build_html(new_jobs),
             "text": build_text(new_jobs),
         }
     except Exception as error:  # a strange job value must not stop the run
-        log.error("Could not build the alert email: %s", error)
+        log.error("Could not build the alert email for %s: %s", label, _mask(str(error), api_key))
         return False
     headers = {
         "Authorization": f"Bearer {api_key}",
         "Content-Type": "application/json",
         # Same key on every try: if a try timed out but was delivered, Resend does not send it twice.
-        "Idempotency-Key": str(uuid.uuid4()),
+        "Idempotency-Key": idempotency_key,
     }
     status = None
     for attempt in range(MAX_TRIES):
@@ -162,7 +176,7 @@ def _send(new_jobs, settings, post, sleep):
             response = post(RESEND_URL, json=payload, headers=headers, timeout=TIMEOUT_SECONDS)
             status = response.status_code
             if 200 <= status < 300:
-                log.info("Alert email sent to %d address(es)", len(settings["to"]))
+                log.info("Alert email sent to %s (%d job(s))", label, len(new_jobs))
                 return True
             problem = f"HTTP {status}: {(response.text or '')[:200]}"
             # 409: Resend is still processing an earlier try with the same Idempotency-Key; wait and ask again.
@@ -174,10 +188,11 @@ def _send(new_jobs, settings, post, sleep):
         problem = _mask(problem, api_key)
         if attempt < MAX_TRIES - 1:
             wait = _retry_wait(response, attempt)
-            log.warning("Alert email try %d failed (%s); trying again in %.0f s", attempt + 1, problem, wait)
+            log.warning("Alert email try %d for %s failed (%s); trying again in %.0f s", attempt + 1, label,
+                        problem, wait)
             sleep(wait)
     if status == 409:
-        log.warning("Alert email probably sent (Resend still processing the first try)")
+        log.warning("Alert email for %s probably sent (Resend still processing the first try)", label)
         return True
-    log.error("Alert email NOT sent (%s). The new jobs are stored but this alert is lost.", problem)
+    log.error("Alert email for %s NOT sent (%s)", label, _mask(problem, api_key))  # also after the break above
     return False

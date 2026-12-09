@@ -23,25 +23,46 @@ def _names(variable):
 
 
 DEFAULT_ALERT_FROM = "My First Job <onboarding@resend.dev>"
+DEFAULT_EMAIL_ALERT_MINUTES = 60  # at most one alert email per user per this many minutes
+DEFAULT_EMAIL_DAILY_LIMIT = 90  # emails in 24 hours, all users and machines together (Resend free tier: 100)
+
+
+def _whole_number(variable, default, minimum):
+    """An environment variable as a whole number >= minimum; empty or wrong gives the default (with a warning)."""
+    text = os.environ.get(variable, "").strip()
+    if not text:
+        return default
+    try:
+        return max(int(text), minimum)
+    except ValueError:
+        logging.getLogger("watcher").warning("%s=%r is not a whole number; using %d", variable, text, default)
+        return default
 
 
 def load_email_settings():
-    """Settings for the alert email, or None (alerts off) when RESEND_API_KEY or ALERT_EMAIL_TO is empty.
-    ALERT_EMAIL_TO may hold several addresses separated by commas."""
+    """Settings for the per-user alert emails (watcher/email_alerts.py), or None (email alerts off) when
+    RESEND_API_KEY is empty. Each app user gets their own matching jobs at their sign-in address, at most one email
+    per EMAIL_ALERT_MINUTES (default 60, at least 1), and all runs together stop at EMAIL_DAILY_LIMIT emails in
+    24 hours (default 90; 0 = send none). ALERT_EMAIL_TO is no longer used."""
     load_dotenv()
+    log = logging.getLogger("watcher")
+    if os.environ.get("ALERT_EMAIL_TO", "").strip():
+        log.info("ALERT_EMAIL_TO is no longer used: every app user now gets their own alert emails")
     api_key = os.environ.get("RESEND_API_KEY", "").strip()
-    to = [address.strip() for address in os.environ.get("ALERT_EMAIL_TO", "").split(",") if address.strip()]
-    if not api_key or not to:
+    if not api_key:
         return None
     # A key with spaces or hidden characters inside (bad paste) would make requests fail with an error that
     # repeats the whole key. Turn alerts off instead; never log the key itself.
     if any(char.isspace() or not char.isprintable() for char in api_key):
-        logging.getLogger("watcher").error(
-            "Email alerts are off: RESEND_API_KEY contains spaces or hidden characters. Paste it again."
-        )
+        log.error("Email alerts are off: RESEND_API_KEY contains spaces or hidden characters. Paste it again.")
         return None
     sender = os.environ.get("ALERT_EMAIL_FROM", "").strip() or DEFAULT_ALERT_FROM
-    return {"api_key": api_key, "to": to, "from": sender}
+    return {
+        "api_key": api_key,
+        "from": sender,
+        "cooldown_minutes": _whole_number("EMAIL_ALERT_MINUTES", DEFAULT_EMAIL_ALERT_MINUTES, 1),
+        "daily_limit": _whole_number("EMAIL_DAILY_LIMIT", DEFAULT_EMAIL_DAILY_LIMIT, 0),
+    }
 
 
 PUSH_OFF_WORDS = {"off", "0", "false", "no"}

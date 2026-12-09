@@ -8,6 +8,8 @@ log = logging.getLogger("watcher")
 PAGE_SIZE = 1000
 CHUNK_SIZE = 25  # ids travel inside the web address of the request, and PSU ids are long links
 ALERT_MAX_AGE_HOURS = 48  # a waiting alert older than this is dropped instead of sent (e.g. after a long outage)
+QUEUE_BATCH_SIZE = 500  # (user, job) pairs per queue_email_alerts call
+MAX_JOBS_PER_EMAIL = 100  # jobs in one alert email (= notifier.MAX_JOBS); the rest wait for the user's next email
 
 
 class SupabaseRepository:
@@ -32,14 +34,18 @@ class SupabaseRepository:
         """Takes every waiting alert (jobs with notified_at NULL, found by any checker: this run, another run or the
         Supabase Edge checker) and marks it sent, in one database step, so two runs never send the same job.
         Returns [(company_id, company_name, Job)] of the open ones, oldest company name first."""
-        rows = self.client.rpc("claim_job_alerts", {"p_max_age_hours": max_age_hours}).execute().data or []
-        return [
-            (row["company_id"], row["company_name"],
-             Job(external_id=row["external_id"], title=row.get("title") or "", location=row.get("location") or "",
-                 url=row.get("apply_url") or "", posted_at=row.get("posted_at"), details=row.get("details"),
-                 last_date=row.get("last_date")))
-            for row in rows
-        ]
+        args = {"p_max_age_hours": max_age_hours}
+        try:
+            # One JSON array (migration step 18): PostgREST's row limit (1000) cannot cut off claimed jobs.
+            rows = self.client.rpc("claim_job_alerts_json", args).execute().data
+            if not isinstance(rows, list):
+                raise ValueError(f"unexpected answer {type(rows).__name__}")
+        except Exception as error:
+            # Safe: whatever the JSON call already claimed is marked, so the old call cannot hand it out again.
+            log.warning("claim_job_alerts_json not usable (%s: %s); using claim_job_alerts. Is "
+                        "database/migration_step18_user_emails.sql applied?", type(error).__name__, error)
+            rows = self.client.rpc("claim_job_alerts", args).execute().data or []
+        return [(row["company_id"], row["company_name"], _job_from_row(row)) for row in rows]
 
     def get_active_companies(self):
         response = self.client.table("companies").select("*").eq("active", True).execute()
@@ -150,6 +156,47 @@ class SupabaseRepository:
         tokens = sorted(set(tokens))
         for i in range(0, len(tokens), CHUNK_SIZE):
             self.client.table("push_tokens").delete().in_("token", tokens[i : i + CHUNK_SIZE]).execute()
+
+    # Per-user alert emails (database/migration_step18_user_emails.sql). Only through the database functions.
+    def queue_email_alerts(self, items):
+        """Adds (user, job) pairs to the email queue. items: [{user_id, company_id, external_id}].
+        The database keeps only users with email alerts on and open jobs. Returns how many were added."""
+        items = list(items)
+        added = 0
+        for i in range(0, len(items), QUEUE_BATCH_SIZE):  # the pairs travel in the request body
+            chunk = items[i : i + QUEUE_BATCH_SIZE]
+            added += self.client.rpc("queue_email_alerts", {"p_items": chunk}).execute().data or 0
+        return added
+
+    def claim_email_batches(self, cooldown_minutes, daily_limit, max_emails, max_age_hours=ALERT_MAX_AGE_HOURS,
+                            max_jobs=MAX_JOBS_PER_EMAIL):
+        """Takes the alert emails due now, in one database step shared by every run (one email per user per
+        cooldown_minutes, at most daily_limit in 24 hours, at most max_emails now, at most max_jobs jobs each).
+        The database answers one row per email with its jobs as a JSON array (no row limit can cut it).
+        Returns [{batch_id, user_id, email, jobs: [(company_name, Job)], jobs_left}], one per email, jobs grouped
+        by company; jobs_left = the user's jobs still waiting for their next email."""
+        rows = self.client.rpc("claim_user_email_batches", {
+            "p_cooldown_minutes": cooldown_minutes, "p_daily_cap": daily_limit, "p_max_age_hours": max_age_hours,
+            "p_max_batches": max_emails, "p_max_jobs": max_jobs}).execute().data or []
+        return [
+            {"batch_id": row["batch_id"], "user_id": row["user_id"], "email": row.get("email"),
+             "jobs": [(job["company_name"], _job_from_row(job)) for job in row.get("jobs") or []],
+             "jobs_left": row.get("jobs_left") or 0}
+            for row in rows
+        ]
+
+    def finish_email_batch(self, batch_id, outcome):
+        """outcome 'sent' (jobs leave the queue), 'failed' (they wait for the user's next turn) or 'skipped'
+        (not tried; they go back at once). Returns False when the batch was already finished."""
+        answer = self.client.rpc("finish_user_email_batch", {"p_batch_id": batch_id, "p_outcome": outcome}).execute()
+        return answer.data is True
+
+
+def _job_from_row(row):
+    """A Job from a claim row (columns of the jobs table under the names the claim functions give them)."""
+    return Job(external_id=row["external_id"], title=row.get("title") or "", location=row.get("location") or "",
+               url=row.get("apply_url") or "", posted_at=row.get("posted_at"), details=row.get("details"),
+               last_date=row.get("last_date"))
 
 
 def create_repository(url, key):
