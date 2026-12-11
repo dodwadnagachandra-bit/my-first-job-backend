@@ -12,7 +12,9 @@ concurrency:
 jobs:
   check:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    # 14 min (was 10): step 19 adds about 3 min to a run of about 5 min; a killed run would skip the alerts.
+    # Runs start every 15 min and the concurrency group above stops two runs overlapping.
+    timeout-minutes: 14
     steps:
       - name: Get the code
         uses: actions/checkout@v4
