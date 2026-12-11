@@ -47,8 +47,11 @@ Top folder: `code/` (all Python), `data/` (CSV lists and results), `database/` (
 `supabase/functions/` (Edge Functions, TypeScript/Deno; see "Workday on Supabase" below),
 `App/` (Android app, Expo SDK 58 + TypeScript + React Navigation; part 1 = "Latest jobs" screen; part 2 (6 Dec 2026) =
 email-code sign-in (Supabase Auth, session in AsyncStorage), first-time steps "What roles?" (optional) then company
-picker (finished = at least one role OR company saved; `src/lib/routing.ts`), tabs Jobs
-("My companies"/"My roles"/"PSU"/"All"; PSU cards light orange) + Profile (has "Email alerts" on/off, table
+picker (finished = at least one role OR company saved; `src/lib/routing.ts`), tabs Jobs (chips
+"My roles" (default) = user_keywords OR user_companies, one query, the push/email rule / "PSU" / "Private
+companies" = every job with ats_type <> 'psu' (10 Dec 2026; were "My roles/companies"/"PSU"/"All", before that
+"My companies" + "My roles"; `src/lib/feed.ts` `toFeedChip` maps old values); PSU cards light orange; new look
+10 Dec 2026: letter tiles, "New" badge < 24 h, skeleton loading, every colour/size in `src/theme.ts`) + Profile (has "Email alerts" on/off, table
 `user_settings`, migration 18), push alerts (expo-notifications; need a
 development build, `eas.json`, package `com.myfirstjob.app`; not in Expo Go; `npm start` = Expo Go,
 `npm run start:dev` = development build; `App\.env` may hold only the two EXPO_PUBLIC_SUPABASE_ settings, metro checks),
@@ -139,6 +142,12 @@ Sign-in tested on King's phone 6 Dec 2026),
   `finish_user_email_batch`, `claim_job_alerts_json` (= `claim_job_alerts` as one JSON array, avoids the 1000-row
   limit; Python falls back to the old function when it is missing); service_role only). Tested on PGlite in
   `supabase/functions/tests/user_emails_sql_test.ts`.
+  `migration_step19_more_sectors.sql` (70 companies outside tech, all GitHub readers, no Workday/PSU: pharma &
+  biotech 12, healthcare & medical devices 9, chemicals 3, agriculture 7, FMCG 7, automotive/EV 5, energy 3,
+  manufacturing 8, aerospace 4, logistics 3, banking/fintech 7, edtech 2; tested with `check_feed.py` 11 Dec 2026;
+  about +3 min per GitHub run, which took 4.5-6.7 min before, so the workflow's `timeout-minutes` went from 10 to
+  14). NOT applied yet. Every company tried (365 rows:
+  added, Workday-later, no reader, no feed, with reasons) is in `data/step19_candidates.csv`.
 * Tests: from the `code` folder, `python -m unittest discover -s tests` (about 300 tests, all offline). Run before every commit.
   `tests/fixtures/workday_cases.json` = Workday cases shared by the Python reader (`tests/test_workday_port.py`) and the
   Edge Function port (`supabase/functions/tests/workday_checker_test.ts`): change both readers together.
@@ -214,6 +223,8 @@ Sign-in tested on King's phone 6 Dec 2026),
 
 ## Running it
 * GitHub Actions `Check career pages` (`.github/workflows/check-jobs.yml`): set to every 15 min, skips Workday and PSU.
+  Job time limit 14 min (raised from 10 for step 19; a run killed by the limit sends no alerts); the concurrency
+  group stops two runs overlapping.
   Secrets `SUPABASE_URL`, `SUPABASE_SECRET_KEY` are set on the repo. Repo is public (free minutes).
 * Email alerts: each app user gets their own matching jobs (see `watcher/email_alerts.py`). `RESEND_API_KEY` as repo
   secret and in `.env` (empty = email alerts off); optional `ALERT_EMAIL_FROM` (repo secret / `.env`; default
@@ -256,7 +267,8 @@ Tables `companies` (ats_type, ats_slug, careers_url, fetch_filter, active, last_
 
 ## Status (7 Dec 2026)
 152 companies in the database, all active (step 13 applied 7 Dec 2026): 50 Workday (Supabase Edge checker, PC as
-backup), 15 PSU (PC), 87 others (GitHub). GitHub has all backend code of 7 Dec 2026 (push, keywords, factory towns,
+backup), 15 PSU (PC), 87 others (GitHub). Migration 19 (written 11 Dec 2026, not applied) adds 70 GitHub companies
+in other sectors: then 222 companies, 157 on GitHub. GitHub has all backend code of 7 Dec 2026 (push, keywords, factory towns,
 migrations 8-15, alert queue, Edge checker; uploaded 7 Dec night, every file checked against the PC). The App folder is not on GitHub.
 To upload: copy the changed files (never `.env`) into `downloads/my-first-job-backend` (a clone), then commit and
 push with GitHub Desktop. Or Claude uploads them itself through Claude in Chrome (Brave, extension installed 5 Dec 2026):
@@ -281,7 +293,8 @@ every 15 min) starts it through workflow_dispatch with a fine-grained token `cro
 * Not covered yet (after step 13): TCS and Infosys block us (403). No reader for Flipkart and Ola (TurboHire),
   L&T (PeopleStrong), IBM, Goldman Sachs, Walmart, Wells Fargo (own sites); Atlassian's iCIMS list has no location;
   no feed found for Zomato/Eternal, Zepto, PhonePe, LTTS, Tech Mahindra, SAP, Amex, Siemens, Schneider, Airtel,
-  Reliance, ITC, HDFC Bank, Mahindra, Mercedes-Benz R&D (details in `data/step13_candidates.csv`).
+  Reliance, ITC, HDFC Bank, Mercedes-Benz R&D (details in `data/step13_candidates.csv`; Mahindra was found in step 19:
+  SuccessFactors `jobs.mahindracareers.com`).
   Microsoft (step 13, Eightfold) worked from the PC but answered 429 to GitHub before: if the GitHub log shows 429
   for it, set it inactive. Zoho's own jobs have no location, so it has no filter.
 * Email alerts: until a domain is verified in Resend (then set `ALERT_EMAIL_FROM`), only King's own address
@@ -293,7 +306,23 @@ every 15 min) starts it through workflow_dispatch with a fine-grained token `cro
   from GitHub's servers (changing IPs in the USA), so the GitHub run may fail with the login hint while the PC works;
   SMTP has no Idempotency-Key, so a try that timed out after the server took the email can, rarely, send it twice
   (same Message-ID). Not yet tested against the real Gmail server (only offline tests with a fake server).
+* App "My roles/companies" section: with both companies and roles saved, the chosen company ids and role regexes
+  go into the request URL (42 companies + 9 roles is about 3-4 KB; all 152 companies + 20 long roles up to about
+  17 KB). Supabase may refuse URLs over roughly 8-16 KB (414), shown as "Could not load jobs". Real fix later: a
+  `security invoker` function `my_jobs(search, offset)` that reads user_companies/user_keywords on the server.
+  If loading the roles fails, the section shows only the error with Retry (not a companies-only list).
 * Greenhouse gives `updated_at`, not the posting date, so its "last 2 days" includes edited old jobs.
+* Sectors (step 19): most Indian companies (pharma, chemicals, FMCG, banks/NBFCs/insurers, agritech, edtech, EV
+  startups) use Darwinbox, PeopleStrong, Keka or TurboHire, which have no reader: Glenmark, Aurobindo, Tata Chemicals,
+  Thermax, Britannia, JSW, Tata Capital, RBL, AU SFB, upGrad, Unacademy, Ninjacart, CropIn, PharmEasy... Many others
+  (Dr. Reddy's, Cipla India, Zydus, Biocon, Marico, Dabur, ITC, TVS, Bajaj Auto, Maruti, ICICI/HDFC, DeHaat) have no
+  feed found. Edtech and agritech are therefore thin (Pearson, Coursera; Syngenta, Corteva, UPL, Bunge, LDC, CNH,
+  Godrej). Good Workday ones wait as "workday - later" (J&J, BMS, Amgen, Stryker, Baxter, BD, Siemens Healthineers,
+  Coca-Cola, Diageo, KONE, ...). Kotak Mahindra Bank works but takes 40-57 s per check (left out for GitHub time).
+  SuccessFactors RSS has no location check: a few non-Indian jobs can appear (Vestas, Novo Nordisk ~10-20%); Volvo
+  Group was left out because most of its recent jobs were outside India.
+  TalentBrew sites Sanofi, Parexel, L'Oreal, Cargill, Moody's read 0 jobs (other page layout). 222 companies make
+  the "My roles/companies" request URL longer when a user picks very many companies (414 risk above).
 
 ## Next steps
 1. Alerts: email via Resend is live since 6 Dec 2026 (one address, King's). Push (Expo + FCM) and "My roles" are
