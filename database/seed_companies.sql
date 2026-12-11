@@ -21,4 +21,6 @@ on conflict (ats_type, ats_slug) do nothing;
 -- migration_step6.sql, which also adds the ashby / amazon / google / successfactors reader names.
 -- 40 more (25 companies and 15 PSUs) are in migration_step7.sql, which also adds the newer reader names.
 -- 32 more (17 checked from GitHub, 15 Workday from the PC) are in migration_step13_more_companies.sql.
+-- 70 more outside tech (pharma, healthcare, chemicals, agriculture, FMCG, automotive/EV, energy, manufacturing,
+-- aerospace, logistics, banking/fintech, edtech; all checked from GitHub) are in migration_step19_more_sectors.sql.
 -- Workday companies answer "429 Too Many Requests" to GitHub's servers, so the PC checks them.
