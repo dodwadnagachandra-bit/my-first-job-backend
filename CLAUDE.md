@@ -146,7 +146,7 @@ Sign-in tested on King's phone 6 Dec 2026),
   biotech 12, healthcare & medical devices 9, chemicals 3, agriculture 7, FMCG 7, automotive/EV 5, energy 3,
   manufacturing 8, aerospace 4, logistics 3, banking/fintech 7, edtech 2; tested with `check_feed.py` 11 Dec 2026;
   about +3 min per GitHub run, which took 4.5-6.7 min before, so the workflow's `timeout-minutes` went from 10 to
-  14). NOT applied yet. Every company tried (365 rows:
+  14). APPLIED 11 Dec 2026 (222 companies, 157 on GitHub). Every company tried (365 rows:
   added, Workday-later, no reader, no feed, with reasons) is in `data/step19_candidates.csv`.
 * Tests: from the `code` folder, `python -m unittest discover -s tests` (about 300 tests, all offline). Run before every commit.
   `tests/fixtures/workday_cases.json` = Workday cases shared by the Python reader (`tests/test_workday_port.py`) and the
@@ -265,10 +265,9 @@ Tables `companies` (ats_type, ats_slug, careers_url, fetch_filter, active, last_
 * fetch_filter is usually `India`. Only jobs posted in the last 2 days (MAX_AGE_DAYS) are kept;
   jobs without a date are kept.
 
-## Status (7 Dec 2026)
-152 companies in the database, all active (step 13 applied 7 Dec 2026): 50 Workday (Supabase Edge checker, PC as
-backup), 15 PSU (PC), 87 others (GitHub). Migration 19 (written 11 Dec 2026, not applied) adds 70 GitHub companies
-in other sectors: then 222 companies, 157 on GitHub. GitHub has all backend code of 7 Dec 2026 (push, keywords, factory towns,
+## Status (11 Dec 2026)
+222 companies in the database, all active (step 19 applied 11 Dec 2026): 50 Workday (Supabase Edge checker, PC as
+backup), 15 PSU (PC), 157 others (GitHub; 70 of them in other sectors from step 19). GitHub has all backend code of 7 Dec 2026 (push, keywords, factory towns,
 migrations 8-15, alert queue, Edge checker; uploaded 7 Dec night, every file checked against the PC). The App folder is not on GitHub.
 To upload: copy the changed files (never `.env`) into `downloads/my-first-job-backend` (a clone), then commit and
 push with GitHub Desktop. Or Claude uploads them itself through Claude in Chrome (Brave, extension installed 5 Dec 2026):
