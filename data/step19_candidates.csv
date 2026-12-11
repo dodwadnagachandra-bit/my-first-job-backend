@@ -1,0 +1,366 @@
+company,sector,ats_type,slug,filter,result,jobs_seen,runs_on,note
+Agnikul Cosmos,Aerospace & defence,zoho,agnikul.zohorecruit.in,,added,9,GitHub,1 in last 2 days; 2.1 s with check_feed.py
+Boeing,Aerospace & defence,talentbrew,jobs.boeing.com,India,added,2,GitHub,2 in last 2 days; 2.6 s with check_feed.py
+RTX,Aerospace & defence,phenom,careers.rtx.com/global/en,India,added,83,GitHub,5 in last 2 days; 2.6 s with check_feed.py
+Thales,Aerospace & defence,phenom,careers.thalesgroup.com/global/en,India,added,85,GitHub,0 in last 2 days; 2.5 s with check_feed.py
+Bunge,Agriculture,successfactors,jobs.bunge.com,India,added,20,GitHub,7 in last 2 days; 5.0 s with check_feed.py
+CNH,Agriculture,successfactors,join.cnh.com,India,added,20,GitHub,0 in last 2 days; 3.4 s with check_feed.py
+Corteva,Agriculture,eightfold,corteva.eightfold.ai/corteva.com,India,added,4,GitHub,1 in last 2 days; 2.4 s with check_feed.py
+Godrej Industries Group,Agriculture,phenom,careers.godrejindustries.com/in/en,India,added,200,GitHub,5 in last 2 days; 3.8 s with check_feed.py
+Louis Dreyfus Company,Agriculture,smartrecruiters,LouisDreyfusCompany,in,added,23,GitHub,4 in last 2 days; 1.8 s with check_feed.py
+Syngenta,Agriculture,smartrecruiters,SyngentaGroup,in,added,39,GitHub,2 in last 2 days; 1.8 s with check_feed.py
+UPL,Agriculture,successfactors,careers.upl-ltd.com,India,added,14,GitHub,2 in last 2 days; 2.5 s with check_feed.py
+ChargePoint,Automotive & EV,greenhouse,chargepoint,India|Bengaluru|Bangalore|Hyderabad|Pune|Mumbai|Chennai|Gurugram|Gurgaon|Noida|Delhi|Kolkata|Ahmedabad|Kochi|Jaipur,added,12,GitHub,2 in last 2 days; 1.8 s with check_feed.py
+Hero MotoCorp,Automotive & EV,successfactors,jobs.heromotocorp.com,India,added,20,GitHub,20 in last 2 days; 2.4 s with check_feed.py
+Mahindra,Automotive & EV,successfactors,jobs.mahindracareers.com,India,added,20,GitHub,20 in last 2 days; 4.0 s with check_feed.py
+Royal Enfield,Automotive & EV,phenom,careers.royalenfield.com/us/en,India,added,81,GitHub,0 in last 2 days; 2.8 s with check_feed.py
+Ultraviolette,Automotive & EV,zoho,ultraviolette.zohorecruit.in,,added,97,GitHub,7 in last 2 days; 2.1 s with check_feed.py
+BASF,Chemicals,successfactors,basf.jobs,India,added,20,GitHub,7 in last 2 days; 2.8 s with check_feed.py
+Clariant,Chemicals,successfactors,careers.clariant.com,India,added,11,GitHub,1 in last 2 days; 2.9 s with check_feed.py
+Ecolab,Chemicals,phenom,jobs.ecolab.com/global/en,India,added,200,GitHub,5 in last 2 days; 5.8 s with check_feed.py
+Coursera,Edtech,greenhouse,coursera,India|Bengaluru|Bangalore|Hyderabad|Pune|Mumbai|Chennai|Gurugram|Gurgaon|Noida|Delhi|Kolkata|Ahmedabad|Kochi|Jaipur,added,3,GitHub,1 in last 2 days; 1.8 s with check_feed.py
+Pearson,Edtech,oraclecloud,hccz.fa.em3.oraclecloud.com/CX_2,India,added,9,GitHub,0 in last 2 days; 5.1 s with check_feed.py
+Halliburton,Energy,talentbrew,careers.halliburton.com,India,added,34,GitHub,34 in last 2 days; 2.9 s with check_feed.py
+Tata Power,Energy,successfactors,careers.tatapower.com,India,added,4,GitHub,1 in last 2 days; 1.8 s with check_feed.py
+Vestas,Energy,successfactors,careers.vestas.com,India,added,20,GitHub,1 in last 2 days; 2.9 s with check_feed.py
+Colgate-Palmolive,FMCG,successfactors,jobs.colgate.com,India,added,20,GitHub,7 in last 2 days; 3.7 s with check_feed.py
+Kraft Heinz,FMCG,eightfold,kraftheinz.eightfold.ai/kraftheinz.com,India,added,20,GitHub,7 in last 2 days; 5.4 s with check_feed.py
+Mars,FMCG,phenom,careers.mars.com/in/en,India,added,31,GitHub,1 in last 2 days; 2.4 s with check_feed.py
+McCain,FMCG,phenom,careers.mccain.com/us/en,India,added,28,GitHub,2 in last 2 days; 2.2 s with check_feed.py
+Mondelez,FMCG,phenom,recruiting.mdlz.com/global/en,India,added,57,GitHub,7 in last 2 days; 2.5 s with check_feed.py
+PepsiCo,FMCG,jibe,www.pepsicojobs.com,India,added,200,GitHub,11 in last 2 days; 7.0 s with check_feed.py
+Reckitt,FMCG,successfactors,careers.reckitt.com,India,added,20,GitHub,8 in last 2 days; 2.8 s with check_feed.py
+BlackRock,Fintech & banking,talentbrew,careers.blackrock.com,India,added,48,GitHub,48 in last 2 days; 2.5 s with check_feed.py
+FIS,Fintech & banking,phenom,careers.fisglobal.com/us/en,India,added,97,GitHub,8 in last 2 days; 2.6 s with check_feed.py
+Fiserv,Fintech & banking,phenom,careers.fiserv.com/us/en,India,added,29,GitHub,5 in last 2 days; 2.0 s with check_feed.py
+S&P Global,Fintech & banking,jibe,careers.spglobal.com,India,added,55,GitHub,5 in last 2 days; 3.0 s with check_feed.py
+Standard Chartered,Fintech & banking,successfactors,jobs.standardchartered.com,India,added,20,GitHub,20 in last 2 days; 2.7 s with check_feed.py
+Tata AIG,Fintech & banking,successfactors,careers.tataaig.com,India,added,20,GitHub,6 in last 2 days; 2.9 s with check_feed.py
+Tide,Fintech & banking,greenhouse,tide,India|Bengaluru|Bangalore|Hyderabad|Pune|Mumbai|Chennai|Gurugram|Gurgaon|Noida|Delhi|Kolkata|Ahmedabad|Kochi|Jaipur,added,27,GitHub,2 in last 2 days; 1.8 s with check_feed.py
+Abbott,Healthcare & medical devices,phenom,www.jobs.abbott/us/en,India,added,148,GitHub,4 in last 2 days; 4.6 s with check_feed.py
+Boston Scientific,Healthcare & medical devices,eightfold,bostonscientific.eightfold.ai/bostonscientific.com,India,added,3,GitHub,2 in last 2 days; 2.1 s with check_feed.py
+Danaher,Healthcare & medical devices,phenom,jobs.danaher.com/global/en,India,added,119,GitHub,7 in last 2 days; 5.0 s with check_feed.py
+Dexcom,Healthcare & medical devices,eightfold,dexcom.eightfold.ai/dexcom.com,India,added,20,GitHub,3 in last 2 days; 5.5 s with check_feed.py
+Dozee,Healthcare & medical devices,lever,dozee,India|Bengaluru|Bangalore|Hyderabad|Pune|Mumbai|Chennai|Gurugram|Gurgaon|Noida|Delhi|Kolkata|Ahmedabad|Kochi|Jaipur,added,27,GitHub,1 in last 2 days; 3.1 s with check_feed.py
+GE HealthCare,Healthcare & medical devices,phenom,careers.gehealthcare.com/global/en,India,added,154,GitHub,10 in last 2 days; 5.8 s with check_feed.py
+Meril,Healthcare & medical devices,zoho,merillife.zohorecruit.in,,added,12,GitHub,0 in last 2 days; 2.0 s with check_feed.py
+Roche,Healthcare & medical devices,phenom,careers.roche.com/global/en,India,added,55,GitHub,4 in last 2 days; 1.8 s with check_feed.py
+Zimmer Biomet,Healthcare & medical devices,phenom,careers.zimmerbiomet.com/us/en,India,added,46,GitHub,3 in last 2 days; 2.5 s with check_feed.py
+Expeditors,Logistics,smartrecruiters,Expeditors,in,added,3,GitHub,0 in last 2 days; 1.8 s with check_feed.py
+Kuehne+Nagel,Logistics,phenom,jobs.kuehne-nagel.com/global/en,India,added,48,GitHub,2 in last 2 days; 2.2 s with check_feed.py
+UPS,Logistics,phenom,www.jobs-ups.com/imea/en,India,added,200,GitHub,4 in last 2 days; 4.1 s with check_feed.py
+Alstom,Manufacturing & industrial,successfactors,jobsearch.alstom.com,India,added,20,GitHub,18 in last 2 days; 2.7 s with check_feed.py
+Atlas Copco,Manufacturing & industrial,successfactors,www.jobs.atlascopcogroup.com,India,added,20,GitHub,11 in last 2 days; 2.8 s with check_feed.py
+CynLr,Manufacturing & industrial,ashby,cynlr,India|Bengaluru|Bangalore|Hyderabad|Pune|Mumbai|Chennai|Gurugram|Gurgaon|Noida|Delhi|Kolkata|Ahmedabad|Kochi|Jaipur,added,35,GitHub,0 in last 2 days; 2.0 s with check_feed.py
+Danfoss,Manufacturing & industrial,successfactors,jobs.danfoss.com,India,added,20,GitHub,2 in last 2 days; 3.4 s with check_feed.py
+Eaton,Manufacturing & industrial,eightfold,eaton.eightfold.ai/eaton.com,India,added,30,GitHub,16 in last 2 days; 8.5 s with check_feed.py
+Schindler,Manufacturing & industrial,successfactors,job.schindler.com,India,added,14,GitHub,2 in last 2 days; 2.6 s with check_feed.py
+Tata Steel,Manufacturing & industrial,ripplehire,tatasteel.ripplehire.com/kYAz91uy1lFDi6FeSiRZ,India,added,9,GitHub,9 in last 2 days; 1.8 s with check_feed.py
+Trane Technologies,Manufacturing & industrial,phenom,careers.tranetechnologies.com/global/en,India,added,88,GitHub,2 in last 2 days; 2.6 s with check_feed.py
+Eli Lilly,Pharma & biotech,phenom,careers.lilly.com/us/en,India,added,25,GitHub,1 in last 2 days; 2.3 s with check_feed.py
+Haleon,Pharma & biotech,eightfold,careers.haleon.com/haleon.com,India,added,20,GitHub,1 in last 2 days; 3.8 s with check_feed.py
+ICON plc,Pharma & biotech,talentbrew,careers.iconplc.com,India,added,66,GitHub,66 in last 2 days; 3.0 s with check_feed.py
+Indegene,Pharma & biotech,successfactors,careers.indegene.com,India,added,20,GitHub,2 in last 2 days; 1.9 s with check_feed.py
+Lupin,Pharma & biotech,successfactors,careers.lupin.com,India,added,20,GitHub,2 in last 2 days; 3.5 s with check_feed.py
+Merck KGaA,Pharma & biotech,phenom,careers.merckgroup.com/global/en,India,added,84,GitHub,5 in last 2 days; 1.8 s with check_feed.py
+MSD,Pharma & biotech,phenom,jobs.msd.com/gb/en,India,added,53,GitHub,8 in last 2 days; 2.5 s with check_feed.py
+Novo Nordisk,Pharma & biotech,successfactors,careers.novonordisk.com,India,added,20,GitHub,6 in last 2 days; 4.3 s with check_feed.py
+Sun Pharma,Pharma & biotech,successfactors,careers.sunpharma.com,India,added,20,GitHub,14 in last 2 days; 1.7 s with check_feed.py
+Syngene,Pharma & biotech,successfactors,careers.syngeneintl.com,India,added,20,GitHub,2 in last 2 days; 3.1 s with check_feed.py
+Takeda,Pharma & biotech,talentbrew,jobs.takeda.com,India,added,100,GitHub,100 in last 2 days; 5.2 s with check_feed.py
+Veeva Systems,Pharma & biotech,lever,veeva,India|Bengaluru|Bangalore|Hyderabad|Pune|Mumbai|Chennai|Gurugram|Gurgaon|Noida|Delhi|Kolkata|Ahmedabad|Kochi|Jaipur,added,29,GitHub,2 in last 2 days; 4.2 s with check_feed.py
+Kotak Mahindra Bank,Fintech & banking,oraclecloud,hcbt.fa.em2.oraclecloud.com/CX,India,later - too slow for GitHub,350,GitHub,"works, but one check takes 40-57 s (350-550 India jobs, 300+ posted in 2 days: bulk branch and sales roles); would use a big part of the GitHub run; add when there is room or check it from the PC"
+FMC,Agriculture,workday,fmc/wd12/FMC,India,workday - later,,Edge/PC,Workday site found on the careers page; not tested (no new Workday companies in step 19)
+Covestro,Chemicals,workday,covestro/wd3/cov_external,India,workday - later,,Edge/PC,Workday site found on the careers page; not tested (no new Workday companies in step 19)
+Coca-Cola,FMCG,workday,coke/wd1/coca-cola-careers,India,workday - later,,Edge/PC,Workday site found on the careers page; not tested (no new Workday companies in step 19)
+Diageo,FMCG,workday,diageo/wd3/Diageo_Careers,India,workday - later,,Edge/PC,Workday site found on the careers page; not tested (no new Workday companies in step 19)
+LSEG,Fintech & banking,workday,lseg/wd3/Careers,India,workday - later,,Edge/PC,Workday site found on the careers page; not tested (no new Workday companies in step 19)
+Northern Trust,Fintech & banking,workday,ntrs/wd1/northerntrust,India,workday - later,,Edge/PC,Workday site found on the careers page; not tested (no new Workday companies in step 19)
+Agilent,Healthcare & medical devices,workday,agilent/wd5/Agilent_Student_Careers,India,workday - later,,Edge/PC,Workday site found on the careers page; not tested (no new Workday companies in step 19); slug seen is the student site; find the main site name first
+Baxter,Healthcare & medical devices,workday,baxter/wd1/baxter,India,workday - later,,Edge/PC,Workday site found on the careers page; not tested (no new Workday companies in step 19); TalentBrew reader reads 0 jobs
+BD,Healthcare & medical devices,workday,bdx/wd1/EXTERNAL_CAREER_SITE_USA,India,workday - later,,Edge/PC,Workday site found on the careers page; not tested (no new Workday companies in step 19); TalentBrew reader reads 0 jobs
+Siemens Healthineers,Healthcare & medical devices,workday,onehealthineers/wd3/SHSJB,India,workday - later,,Edge/PC,Workday site found on the careers page; not tested (no new Workday companies in step 19)
+Stryker,Healthcare & medical devices,workday,stryker/wd1/StrykerCareers,India,workday - later,,Edge/PC,Workday site found on the careers page; not tested (no new Workday companies in step 19)
+Johnson Controls,Manufacturing & industrial,workday,jci/wd5/JCI,India,workday - later,,Edge/PC,Workday site found on the careers page; not tested (no new Workday companies in step 19)
+KONE,Manufacturing & industrial,workday,kone/wd3/Careers,India,workday - later,,Edge/PC,Workday site found on the careers page; not tested (no new Workday companies in step 19)
+Sandvik,Manufacturing & industrial,workday,sandvik/wd3/sandvik-jobs,India,workday - later,,Edge/PC,Workday site found on the careers page; not tested (no new Workday companies in step 19)
+Amgen,Pharma & biotech,workday,amgen/wd1/Careers,India,workday - later,,Edge/PC,Workday site found on the careers page; not tested (no new Workday companies in step 19); also on TalentBrew (0 jobs read) and Eightfold (403)
+Bristol Myers Squibb,Pharma & biotech,workday,bristolmyerssquibb/wd5/BMS,India,workday - later,,Edge/PC,Workday site found on the careers page; not tested (no new Workday companies in step 19)
+Johnson & Johnson,Pharma & biotech,workday,jj/wd5/JJ,India,workday - later,,Edge/PC,Workday site found on the careers page; not tested (no new Workday companies in step 19)
+ADM,Agriculture,phenom,careers.adm.com/global/en,India,not added,0,,answer not JSON
+Cargill,Agriculture,talentbrew,careers.cargill.com,India,not added,0,,reader reads 0 jobs: result page layout differs
+John Deere,Agriculture,phenom,careers.deere.com/global/en,India,not added,0,,401 Unauthorized
+Mosaic,Agriculture,smartrecruiters,Mosaic,in,not added,0,,"3 jobs, none in India"
+ofi,Agriculture,successfactors,careers.ofi.com,India,not added,0,,feed only shows 'No jobs currently available'; phenom endpoint not JSON
+Ashok Leyland,Automotive & EV,successfactors,careers.ashokleyland.com,India,not added,0,,host does not exist
+Daimler Truck,Automotive & EV,successfactors,jobs.daimlertruck.com,India,not added,0,,SSL error
+Schaeffler,Automotive & EV,successfactors,careers.schaeffler.com,India,not added,0,,connection timeout
+SKF,Automotive & EV,successfactors,jobs.skf.com,India,not added,0,,host does not exist
+TVS Motor,Automotive & EV,successfactors,careers.tvsmotor.com,India,not added,0,,host does not exist; no supported system on careers page
+VE Commercial Vehicles,Automotive & EV,successfactors,careers.vecv.in,India,not added,0,,403 Forbidden
+Evonik,Chemicals,successfactors,careers.evonik.com,India,not added,0,,RSS feed 404
+Henkel,Chemicals,successfactors,careers.henkel.com,India,not added,0,,SSL error
+Saint-Gobain,Chemicals,smartrecruiters,SaintGobain,in,not added,0,,"18 jobs, none in India"
+Adani,Energy,successfactors,careers.adani.com,India,not added,0,,not SuccessFactors (404)
+Hitachi Energy,Energy,successfactors,jobs.hitachienergy.com,India,not added,0,,RSS feed is not valid XML (parse error)
+Siemens Energy,Energy,phenom,jobs.siemens-energy.com/global/en,India,not added,0,,redirects to jobs.omterra.com: 404
+Siemens Gamesa,Energy,successfactors,jobs.siemensgamesa.com,India,not added,0,,host does not exist
+Waaree,Energy,successfactors,career.waaree.com,India,not added,0,,SSL certificate error
+Carlsberg,FMCG,successfactors,careers.carlsberg.com,India,not added,0,,"1 job, in Poland: no India jobs"
+Dabur,FMCG,successfactors,careers.dabur.com,India,not added,0,,host does not exist
+Ferrero,FMCG,successfactors,www.ferrerocareers.com,India,not added,0,,RSS feed is not valid XML (parse error)
+General Mills,FMCG,phenom,careers.generalmills.com/global/en,India,not added,0,,405: not a Phenom site
+Heineken,FMCG,successfactors,careers.theheinekencompany.com,India,not added,0,,RSS feed 404
+Jyothy Labs,FMCG,successfactors,careers.jyothylabs.com,India,not added,0,,host does not exist
+Kimberly-Clark,FMCG,smartrecruiters,KimberlyClark,in,not added,0,,"1 job, not in India"
+L'Oreal,FMCG,talentbrew,careers.loreal.com,India,not added,0,,reader reads 0 jobs: result page layout differs
+Marico,FMCG,successfactors,careers.marico.com,India,not added,0,,host does not exist
+Sodexo,FMCG,smartrecruiters,Sodexo,in,not added,0,,"148 jobs, none in India"
+Titan,FMCG,successfactors,careers.titan.co.in,India,not added,0,,host does not exist
+Axis Bank,Fintech & banking,ripplehire,axisbank.ripplehire.com/WIXhCuz0XRZ7H0GZCwjJ,India,not added,0,,RippleHire answer is not JSON (token changed or blocked)
+Bajaj Finserv,Fintech & banking,successfactors,careers.bajajfinserv.in,India,not added,0,,host does not exist
+Moody's,Fintech & banking,talentbrew,careers.moodys.com,India,not added,0,,reader reads 0 jobs: result page layout differs
+Wise,Fintech & banking,greenhouse,wise,India|Bengaluru|Bangalore|Hyderabad|Pune|Mumbai|Chennai|Gurugram|Gurgaon|Noida|Delhi|Kolkata|Ahmedabad|Kochi|Jaipur,not added,0,,"18 jobs, none in India"
+Medtronic,Healthcare & medical devices,phenom,jobs.medtronic.com/global/en,India,not added,0,,SSL error; Medtronic uses Workday (not tested in step 19)
+ResMed,Healthcare & medical devices,smartrecruiters,ResMed,in,not added,0,,"2 jobs, none in India"
+Aditya Birla Group,Manufacturing & industrial,successfactors,careers.adityabirla.com,India,not added,0,,not SuccessFactors (404)
+Carrier,Manufacturing & industrial,phenom,careers.carrier.com/global/en,India,not added,0,,400: not a Phenom site
+Caterpillar,Manufacturing & industrial,phenom,careers.caterpillar.com/en/en,India,not added,0,,405: not a Phenom site
+Cummins,Manufacturing & industrial,phenom,careers.cummins.com/global/en,India,not added,0,,answer not JSON
+JSW,Manufacturing & industrial,successfactors,careers.jsw.in,India,not added,0,,host does not exist; careers page uses TurboHire (no reader)
+Otis,Manufacturing & industrial,phenom,careers.otis.com/global/en,India,not added,0,,host does not exist
+Parker Hannifin,Manufacturing & industrial,phenom,careers.parker.com/global/en,India,not added,0,,host does not exist
+Rotork,Manufacturing & industrial,smartrecruiters,Rotork,in,not added,0,,"6 jobs, none in India"
+UltraTech,Manufacturing & industrial,successfactors,careers.ultratechcement.com,India,not added,0,,host does not exist
+Bayer,Pharma & biotech,successfactors,career.bayer.com,India,not added,0,,403; phenom guess 404
+Boehringer Ingelheim,Pharma & biotech,successfactors,jobs.boehringer-ingelheim.com,India,not added,0,,only 7 of the newest 20 'India' results are in India (Saudi Arabia etc.); the reader has no location check
+Cipla,Pharma & biotech,successfactors,careers.cipla.com,India,not added,0,,only 2 of the newest 20 are in India (US plants)
+Dr. Reddy's,Pharma & biotech,successfactors,careers.drreddys.com,India,not added,0,,403 Forbidden
+Glenmark,Pharma & biotech,successfactors,career.glenmarkpharma.com,India,not added,0,,RSS feed is not valid XML; careers page is Darwinbox (no reader)
+Lonza,Pharma & biotech,smartrecruiters,Lonza,in,not added,0,,"6 jobs, none in India"
+Parexel,Pharma & biotech,talentbrew,jobs.parexel.com,India,not added,0,,reader reads 0 jobs: result page layout differs
+Pfizer,Pharma & biotech,phenom,careers.pfizer.com/global/en,India,not added,0,,403 Forbidden
+Piramal,Pharma & biotech,successfactors,careers.piramal.com,India,not added,0,,connection timeout
+Sanofi,Pharma & biotech,talentbrew,jobs.sanofi.com,India,not added,0,,reader reads 0 jobs: the site's result page differs from the TalentBrew layout (phenom endpoint 404 too)
+Teva,Pharma & biotech,eightfold,www.careers.teva/teva.com,India,not added,0,,Eightfold search 404
+Swiggy,Quick commerce,smartrecruiters,Swiggy,in,not added,0,,already in the database (step 6)
+Volvo Group,Automotive & EV,successfactors,jobs.volvogroup.com,India,not added - RSS search leaks many non-India jobs,20,,"successfactors RSS works (20 read in test), but its 'India' search returns many jobs outside India (review on 11 Dec 2026: 5 of 8 recent jobs not in India; e.g. Curitiba BR) and the reader has no location check"
+Pixxel,Aerospace & defence,darwinbox,,,no reader,,,careers page uses darwinbox; we have no reader for it
+CropIn,Agriculture,keka,,,no reader,,,careers page uses keka; we have no reader for it
+Ninjacart,Agriculture,darwinbox/freshteam,,,no reader,,,careers page uses darwinbox/freshteam; we have no reader for it
+PI Industries,Agriculture,successfactors,,,no reader,,,"careers page uses successfactors (shared career10 host, no own RSS host); we have no reader for it"
+Amara Raja,Automotive & EV,peoplestrong,,,no reader,,,careers page uses peoplestrong; we have no reader for it
+Exponent Energy,Automotive & EV,keka,,,no reader,,,careers page uses keka; we have no reader for it
+Aarti Industries,Chemicals,darwinbox,,,no reader,,,careers page uses darwinbox; we have no reader for it
+Deepak Nitrite,Chemicals,darwinbox,,,no reader,,,careers page uses darwinbox; we have no reader for it
+Tata Chemicals,Chemicals,darwinbox,,,no reader,,,careers page uses darwinbox; we have no reader for it
+Teachmint,Edtech,keka,,,no reader,,,careers page uses keka; we have no reader for it
+Unacademy,Edtech,darwinbox,,,no reader,,,careers page uses darwinbox; we have no reader for it
+upGrad,Edtech,darwinbox,,,no reader,,,careers page uses darwinbox; we have no reader for it
+TotalEnergies,Energy,avature,,,no reader,,,careers page uses avature; we have no reader for it
+Britannia,FMCG,turbohire,,,no reader,,,careers page uses turbohire; we have no reader for it
+Haldiram,FMCG,darwinbox,,,no reader,,,careers page uses darwinbox; we have no reader for it
+Parle Agro,FMCG,darwinbox,,,no reader,,,careers page uses darwinbox; we have no reader for it
+Aditya Birla Capital,Fintech & banking,peoplestrong,,,no reader,,,careers page uses peoplestrong; we have no reader for it
+AU Small Finance,Fintech & banking,darwinbox,,,no reader,,,careers page uses darwinbox; we have no reader for it
+Digit Insurance,Fintech & banking,darwinbox,,,no reader,,,careers page uses darwinbox; we have no reader for it
+RBL Bank,Fintech & banking,peoplestrong,,,no reader,,,careers page uses peoplestrong; we have no reader for it
+Tata Capital,Fintech & banking,peoplestrong,,,no reader,,,careers page uses peoplestrong; we have no reader for it
+HealthifyMe,Healthcare & medical devices,darwinbox,,,no reader,,,careers page uses darwinbox; we have no reader for it
+PharmEasy,Healthcare & medical devices,darwinbox,,,no reader,,,careers page uses darwinbox; we have no reader for it
+Bajaj Electricals,Manufacturing & industrial,darwinbox,,,no reader,,,careers page uses darwinbox; we have no reader for it
+Thermax,Manufacturing & industrial,darwinbox,,,no reader,,,careers page uses darwinbox; we have no reader for it
+Anthem Biosciences,Pharma & biotech,peoplestrong,,,no reader,,,careers page uses peoplestrong; we have no reader for it
+Aurobindo,Pharma & biotech,talentrecruit,,,no reader,,,careers page uses talentrecruit; we have no reader for it
+Sai Life Sciences,Pharma & biotech,darwinbox,,,no reader,,,careers page uses darwinbox; we have no reader for it
+Airbus,Aerospace & defence,,https://www.airbus.com/en/careers,,no feed,,,"careers page opens; no supported hiring system found (JavaScript-built page, own portal or blocked)"
+Cyient,Aerospace & defence,,https://www.cyient.com/careers,,no feed,,,"careers page opens; no supported hiring system found (JavaScript-built page, own portal or blocked)"
+Dhruva Space,Aerospace & defence,,https://www.dhruvaspace.com/careers,,no feed,,,"careers page opens; no supported hiring system found (JavaScript-built page, own portal or blocked)"
+Digantara,Aerospace & defence,,https://www.digantara.co.in/careers,,no feed,,,"careers page opens; no supported hiring system found (JavaScript-built page, own portal or blocked)"
+ideaForge,Aerospace & defence,,https://ideaforgetech.com/careers,,no feed,,,"careers page opens; no supported hiring system found (JavaScript-built page, own portal or blocked)"
+Lockheed Martin,Aerospace & defence,,https://www.lockheedmartinjobs.com/,,no feed,,,"careers page opens; no supported hiring system found (JavaScript-built page, own portal or blocked)"
+Rolls-Royce,Aerospace & defence,,https://careers.rolls-royce.com/,,no feed,,,"careers page opens; no supported hiring system found (JavaScript-built page, own portal or blocked)"
+Safran,Aerospace & defence,,https://www.safran-group.com/jobs,,no feed,,,careers page 403; no supported hiring system found
+Tata Advanced Systems,Aerospace & defence,,https://www.tataadvancedsystems.com/careers,,no feed,,,"careers page opens; no supported hiring system found (JavaScript-built page, own portal or blocked)"
+AGCO,Agriculture,,https://www.agcocorp.com/careers.html,,no feed,,,careers page 404; no supported hiring system found
+AgroStar,Agriculture,,https://corporate.agrostar.in/careers,,no feed,,,careers page 404; no supported hiring system found
+Arya.ag,Agriculture,,https://www.arya.ag/careers,,no feed,,,"careers page opens; no supported hiring system found (JavaScript-built page, own portal or blocked)"
+Chambal Fertilisers,Agriculture,,https://www.chambalfertilisers.com/careers,,no feed,,,careers page 404; no supported hiring system found
+Coromandel,Agriculture,,https://www.coromandel.biz/careers/,,no feed,,,"careers page opens; no supported hiring system found (JavaScript-built page, own portal or blocked)"
+DeHaat,Agriculture,,https://agrevolution.in/careers,,no feed,,,"careers page opens; no supported hiring system found (JavaScript-built page, own portal or blocked)"
+Dhanuka,Agriculture,,https://www.dhanuka.com/careers,,no feed,,,"careers page opens; no supported hiring system found (JavaScript-built page, own portal or blocked)"
+Escorts Kubota,Agriculture,,https://www.escortskubota.com/careers,,no feed,,,"careers page error (ConnectTimeout); no supported hiring system found (JavaScript-built page, own portal or blocked)"
+Mahindra Agri,Agriculture,,https://www.mahindra.com/careers,,no feed,,,"careers page opens; no supported hiring system found (JavaScript-built page, own portal or blocked)"
+Nuziveedu Seeds,Agriculture,,https://www.nuziveeduseeds.com/careers,,no feed,,,careers page 404; no supported hiring system found
+Rallis,Agriculture,,https://www.rallis.com/careers,,no feed,,,"careers page opens; no supported hiring system found (JavaScript-built page, own portal or blocked)"
+Samunnati,Agriculture,,https://www.samunnati.com/careers/,,no feed,,,careers page 404; no supported hiring system found
+Waycool,Agriculture,,https://www.waycool.in/careers,,no feed,,,careers page 404; no supported hiring system found
+Apollo Tyres,Automotive & EV,,https://www.apollotyres.com/en-in/careers/,,no feed,,,"careers page opens; no supported hiring system found (JavaScript-built page, own portal or blocked)"
+Ather Energy,Automotive & EV,,https://www.atherenergy.com/careers,,no feed,,,careers page 403; no supported hiring system found
+Bajaj Auto,Automotive & EV,,https://www.bajajauto.com/careers,,no feed,,,"careers page opens; no supported hiring system found (JavaScript-built page, own portal or blocked)"
+Battery Smart,Automotive & EV,,https://www.batterysmart.in/careers,,no feed,,,"careers page opens; no supported hiring system found (JavaScript-built page, own portal or blocked)"
+Bosch India,Automotive & EV,,https://www.bosch.in/careers/,,no feed,,,"careers page opens; no supported hiring system found (JavaScript-built page, own portal or blocked)"
+CEAT,Automotive & EV,,https://www.ceat.com/careers.html,,no feed,,,careers page 404; no supported hiring system found
+Eicher,Automotive & EV,,https://www.eicher.in/careers,,no feed,,,"careers page opens; no supported hiring system found (JavaScript-built page, own portal or blocked)"
+Endurance,Automotive & EV,,https://www.endurancegroup.com/careers/,,no feed,,,careers page 403; no supported hiring system found
+Euler Motors,Automotive & EV,,https://www.eulermotors.com/careers,,no feed,,,careers page 403; no supported hiring system found
+Exide,Automotive & EV,,https://www.exideindustries.com/careers/,,no feed,,,"careers page opens; no supported hiring system found (JavaScript-built page, own portal or blocked)"
+Harman,Automotive & EV,,https://careers.harman.com/,,no feed,,,"careers page error (ConnectionError); no supported hiring system found (JavaScript-built page, own portal or blocked)"
+Hyundai India,Automotive & EV,,https://www.hyundai.com/in/en/hyundai-story/careers,,no feed,,,careers page 404; no supported hiring system found
+Kia India,Automotive & EV,,https://www.kia.com/in/discover-kia/careers.html,,no feed,,,"careers page opens; no supported hiring system found (JavaScript-built page, own portal or blocked)"
+KPIT,Automotive & EV,,https://www.kpit.com/careers/,,no feed,,,"careers page opens; no supported hiring system found (JavaScript-built page, own portal or blocked)"
+Log9,Automotive & EV,,https://www.log9materials.com/careers,,no feed,,,careers page 404; no supported hiring system found
+Magna,Automotive & EV,,https://www.magna.com/careers,,no feed,,,"careers page opens; no supported hiring system found (JavaScript-built page, own portal or blocked)"
+Maruti Suzuki,Automotive & EV,,https://www.marutisuzuki.com/corporate/careers,,no feed,,,"careers page opens; no supported hiring system found (JavaScript-built page, own portal or blocked)"
+Motherson,Automotive & EV,,https://www.motherson.com/careers,,no feed,,,careers page 404; no supported hiring system found
+MRF,Automotive & EV,,https://www.mrftyres.com/careers,,no feed,,,"careers page opens; no supported hiring system found (JavaScript-built page, own portal or blocked)"
+Ola Electric,Automotive & EV,,https://olaelectric.com/careers,,no feed,,,"careers page opens; no supported hiring system found (JavaScript-built page, own portal or blocked)"
+Simple Energy,Automotive & EV,,https://www.simpleenergy.in/careers,,no feed,,,careers page 404; no supported hiring system found
+Sona Comstar,Automotive & EV,,https://sonacomstar.com/careers,,no feed,,,careers page 404; no supported hiring system found
+Stellantis,Automotive & EV,,https://www.stellantis.com/en/careers,,no feed,,,careers page 403; no supported hiring system found
+Uno Minda,Automotive & EV,,https://www.unominda.com/careers,,no feed,,,careers page 404; no supported hiring system found
+Varroc,Automotive & EV,,https://www.varroc.com/careers/,,no feed,,,"careers page error (SSLError); no supported hiring system found (JavaScript-built page, own portal or blocked)"
+Air Liquide,Chemicals,,https://www.airliquide.com/careers,,no feed,,,careers page 403; no supported hiring system found
+Atul,Chemicals,,https://www.atul.co.in/careers/,,no feed,,,"careers page error (SSLError); no supported hiring system found (JavaScript-built page, own portal or blocked)"
+Dow,Chemicals,,https://corporate.dow.com/en-us/careers.html,,no feed,,,careers page 403; no supported hiring system found
+Lanxess,Chemicals,,https://lanxess.com/en/Careers,,no feed,,,careers page 404; no supported hiring system found
+Linde,Chemicals,,https://www.linde.com/careers,,no feed,,,careers page 404; no supported hiring system found
+Navin Fluorine,Chemicals,,https://www.nfil.in/careers.html,,no feed,,,"careers page error (SSLError); no supported hiring system found (JavaScript-built page, own portal or blocked)"
+Pidilite,Chemicals,,https://www.pidilite.com/careers/,,no feed,,,"careers page opens; no supported hiring system found (JavaScript-built page, own portal or blocked)"
+SRF,Chemicals,,https://www.srf.com/careers/,,no feed,,,"careers page error (SSLError); no supported hiring system found (JavaScript-built page, own portal or blocked)"
+Cuemath,Edtech,,https://www.cuemath.com/careers/,,no feed,,,careers page 404; no supported hiring system found
+Eruditus,Edtech,,https://eruditus.com/careers/,,no feed,,,careers page 404; no supported hiring system found
+Great Learning,Edtech,,https://www.mygreatlearning.com/careers,,no feed,,,"careers page opens; no supported hiring system found (JavaScript-built page, own portal or blocked)"
+PhysicsWallah,Edtech,,https://www.pw.live/careers,,no feed,,,careers page 404; no supported hiring system found
+Scaler,Edtech,,https://www.scaler.com/careers/,,no feed,,,"careers page opens; no supported hiring system found (JavaScript-built page, own portal or blocked)"
+Simplilearn,Edtech,,https://www.simplilearn.com/careers,,no feed,,,"careers page opens; no supported hiring system found (JavaScript-built page, own portal or blocked)"
+Vedantu,Edtech,,https://www.vedantu.com/careers,,no feed,,,"careers page opens; no supported hiring system found (JavaScript-built page, own portal or blocked)"
+Baker Hughes,Energy,,https://careers.bakerhughes.com/,,no feed,,,"careers page opens; no supported hiring system found (JavaScript-built page, own portal or blocked)"
+ReNew,Energy,,https://www.renew.com/careers,,no feed,,,"careers page opens; no supported hiring system found (JavaScript-built page, own portal or blocked)"
+SLB,Energy,,https://careers.slb.com/,,no feed,,,"careers page opens; no supported hiring system found (JavaScript-built page, own portal or blocked)"
+Suzlon,Energy,,https://www.suzlon.com/careers,,no feed,,,"careers page opens; no supported hiring system found (JavaScript-built page, own portal or blocked)"
+AB InBev,FMCG,,https://www.ab-inbev.com/careers/,,no feed,,,"careers page opens; no supported hiring system found (JavaScript-built page, own portal or blocked)"
+boAt,FMCG,,https://www.boat-lifestyle.com/pages/careers,,no feed,,,careers page 404; no supported hiring system found
+Country Delight,FMCG,,https://www.countrydelight.in/careers,,no feed,,,careers page 404; no supported hiring system found
+Danone,FMCG,,https://careers.danone.com/,,no feed,,,"careers page opens; no supported hiring system found (JavaScript-built page, own portal or blocked)"
+Emami,FMCG,,https://www.emamiltd.in/careers/,,no feed,,,careers page 404; no supported hiring system found
+Godrej Consumer,FMCG,,https://www.godrejcp.com/careers,,no feed,,,"careers page opens; no supported hiring system found (JavaScript-built page, own portal or blocked)"
+Hatsun,FMCG,,https://www.hap.in/careers,,no feed,,,careers page 404; no supported hiring system found
+Heritage Foods,FMCG,,https://www.heritagefoods.in/careers,,no feed,,,"careers page opens; no supported hiring system found (JavaScript-built page, own portal or blocked)"
+ITC,FMCG,,https://www.itcportal.com/careers/,,no feed,,,"careers page opens; no supported hiring system found (JavaScript-built page, own portal or blocked)"
+Kellanova,FMCG,,https://www.kellanova.com/us/en/careers.html,,no feed,,,careers page 405; no supported hiring system found
+Licious,FMCG,,https://www.licious.in/careers,,no feed,,,"careers page opens; no supported hiring system found (JavaScript-built page, own portal or blocked)"
+Mamaearth,FMCG,,https://honasa.in/careers,,no feed,,,careers page 404; no supported hiring system found
+Tata Consumer,FMCG,,https://www.tataconsumer.com/careers,,no feed,,,careers page 404; no supported hiring system found
+Wakefit,FMCG,,https://www.wakefit.co/careers,,no feed,,,careers page 403; no supported hiring system found
+Acko,Fintech & banking,,https://www.acko.com/careers/,,no feed,,,"careers page opens; no supported hiring system found (JavaScript-built page, own portal or blocked)"
+Axis Max Life,Fintech & banking,,https://www.axismaxlife.com/careers,,no feed,,,"careers page opens; no supported hiring system found (JavaScript-built page, own portal or blocked)"
+Bajaj Allianz,Fintech & banking,,https://www.bajajallianz.com/about-us/careers.html,,no feed,,,careers page 404; no supported hiring system found
+Bajaj Finance,Fintech & banking,,https://www.bajajfinserv.in/careers,,no feed,,,"careers page opens; no supported hiring system found (JavaScript-built page, own portal or blocked)"
+Bandhan Bank,Fintech & banking,,https://bandhan.bank.in/careers,,no feed,,,"careers page opens; no supported hiring system found (JavaScript-built page, own portal or blocked)"
+BNY,Fintech & banking,,https://www.bny.com/corporate/global/en/careers.html,,no feed,,,careers page 403; no supported hiring system found
+Broadridge,Fintech & banking,,https://careers.broadridge.com/,,no feed,,,"careers page error (ConnectionError); no supported hiring system found (JavaScript-built page, own portal or blocked)"
+Care Health,Fintech & banking,,https://www.careinsurance.com/careers.html,,no feed,,,careers page 403; no supported hiring system found
+Cashfree,Fintech & banking,,https://www.cashfree.com/careers/,,no feed,,,"careers page opens; no supported hiring system found (JavaScript-built page, own portal or blocked)"
+Equitas,Fintech & banking,,https://www.equitasbank.com/careers,,no feed,,,careers page 404; no supported hiring system found
+Federal Bank,Fintech & banking,,https://www.federal.bank.in/careers,,no feed,,,"careers page opens; no supported hiring system found (JavaScript-built page, own portal or blocked)"
+Fidelity,Fintech & banking,,https://jobs.fidelity.com/,,no feed,,,"careers page opens; no supported hiring system found (JavaScript-built page, own portal or blocked)"
+HDFC Ergo,Fintech & banking,,https://www.hdfcergo.com/careers,,no feed,,,careers page 404; no supported hiring system found
+HDFC Life,Fintech & banking,,https://www.hdfclife.com/careers,,no feed,,,careers page 404; no supported hiring system found
+ICICI Bank,Fintech & banking,,https://www.icicicareers.com/,,no feed,,,"careers page opens; no supported hiring system found (JavaScript-built page, own portal or blocked)"
+ICICI Lombard,Fintech & banking,,https://www.icicilombard.com/careers,,no feed,,,careers page 403; no supported hiring system found
+ICICI Prudential,Fintech & banking,,https://www.iciciprulife.com/about-us/careers.html,,no feed,,,careers page 403; no supported hiring system found
+IDFC First,Fintech & banking,,https://www.idfcfirstbank.com/careers,,no feed,,,"careers page error (SSLError); no supported hiring system found (JavaScript-built page, own portal or blocked)"
+IndusInd Bank,Fintech & banking,,https://www.indusind.com/in/en/careers.html,,no feed,,,"careers page error (ConnectionError); no supported hiring system found (JavaScript-built page, own portal or blocked)"
+Juspay,Fintech & banking,,https://juspay.io/careers,,no feed,,,"careers page opens; no supported hiring system found (JavaScript-built page, own portal or blocked)"
+L&T Finance,Fintech & banking,,https://www.ltfs.com/careers,,no feed,,,"careers page opens; no supported hiring system found (JavaScript-built page, own portal or blocked)"
+Mahindra Finance,Fintech & banking,,https://www.mahindrafinance.com/careers,,no feed,,,careers page 403; no supported hiring system found
+Muthoot Finance,Fintech & banking,,https://www.muthootfinance.com/careers,,no feed,,,"careers page opens; no supported hiring system found (JavaScript-built page, own portal or blocked)"
+Niva Bupa,Fintech & banking,,https://www.nivabupa.com/careers.html,,no feed,,,careers page 404; no supported hiring system found
+Shriram Finance,Fintech & banking,,https://www.shriramfinance.in/careers,,no feed,,,"careers page opens; no supported hiring system found (JavaScript-built page, own portal or blocked)"
+Star Health,Fintech & banking,,https://www.starhealth.in/careers,,no feed,,,"careers page error (ReadTimeout); no supported hiring system found (JavaScript-built page, own portal or blocked)"
+Ujjivan,Fintech & banking,,https://www.ujjivansfb.in/careers,,no feed,,,"careers page error (ConnectionError); no supported hiring system found (JavaScript-built page, own portal or blocked)"
+Upstox,Fintech & banking,,https://upstox.com/careers/,,no feed,,,"careers page opens; no supported hiring system found (JavaScript-built page, own portal or blocked)"
+Yes Bank,Fintech & banking,,https://www.yesbank.in/careers,,no feed,,,"careers page error (ReadTimeout); no supported hiring system found (JavaScript-built page, own portal or blocked)"
+Zerodha,Fintech & banking,,https://zerodha.com/careers/,,no feed,,,"careers page opens; no supported hiring system found (JavaScript-built page, own portal or blocked)"
+Apollo Hospitals,Healthcare & medical devices,,https://www.apollohospitals.com/careers/,,no feed,,,careers page 404; no supported hiring system found
+Dr Lal PathLabs,Healthcare & medical devices,,https://www.lalpathlabs.com/careers.aspx,,no feed,,,"careers page opens; no supported hiring system found (JavaScript-built page, own portal or blocked)"
+Fortis,Healthcare & medical devices,,https://www.fortishealthcare.com/careers,,no feed,,,"careers page error (ReadTimeout); no supported hiring system found (JavaScript-built page, own portal or blocked)"
+Fresenius Kabi,Healthcare & medical devices,,https://www.fresenius-kabi.com/careers,,no feed,,,careers page 404; no supported hiring system found
+Manipal Hospitals,Healthcare & medical devices,,https://www.manipalhospitals.com/careers/,,no feed,,,careers page 404; no supported hiring system found
+Max Healthcare,Healthcare & medical devices,,https://www.maxhealthcare.in/careers,,no feed,,,careers page 403; no supported hiring system found
+Metropolis,Healthcare & medical devices,,https://www.metropolisindia.com/careers,,no feed,,,"careers page opens; no supported hiring system found (JavaScript-built page, own portal or blocked)"
+Narayana Health,Healthcare & medical devices,,https://www.narayanahealth.org/careers,,no feed,,,careers page 404; no supported hiring system found
+Poly Medicure,Healthcare & medical devices,,https://www.polymedicure.com/careers/,,no feed,,,"careers page opens; no supported hiring system found (JavaScript-built page, own portal or blocked)"
+Practo,Healthcare & medical devices,,https://www.practo.com/company/careers,,no feed,,,"careers page opens; no supported hiring system found (JavaScript-built page, own portal or blocked)"
+Qure.ai,Healthcare & medical devices,,https://www.qure.ai/careers,,no feed,,,careers page 404; no supported hiring system found
+Redcliffe Labs,Healthcare & medical devices,,https://redcliffelabs.com/careers,,no feed,,,careers page 404; no supported hiring system found
+Tata 1mg,Healthcare & medical devices,,https://www.1mg.com/careers,,no feed,,,careers page 404; no supported hiring system found
+Thyrocare,Healthcare & medical devices,,https://www.thyrocare.com/careers,,no feed,,,careers page 403; no supported hiring system found
+Trivitron,Healthcare & medical devices,,https://www.trivitron.com/careers,,no feed,,,"careers page opens; no supported hiring system found (JavaScript-built page, own portal or blocked)"
+Wipro GE,Healthcare & medical devices,,https://www.wipro.com/careers/,,no feed,,,"careers page opens; no supported hiring system found (JavaScript-built page, own portal or blocked)"
+BlackBuck,Logistics,,https://blackbuck.com/careers,,no feed,,,careers page 404; no supported hiring system found
+Blue Dart,Logistics,,https://www.bluedart.com/careers,,no feed,,,"careers page opens; no supported hiring system found (JavaScript-built page, own portal or blocked)"
+CEVA Logistics,Logistics,,https://www.cevalogistics.com/en/careers,,no feed,,,careers page 403; no supported hiring system found
+DB Schenker,Logistics,,https://www.dbschenker.com/global/careers,,no feed,,,"careers page opens; no supported hiring system found (JavaScript-built page, own portal or blocked)"
+Delhivery,Logistics,,https://www.delhivery.com/careers,,no feed,,,"careers page opens; no supported hiring system found (JavaScript-built page, own portal or blocked)"
+DP World,Logistics,,https://careers.dpworld.com/,,no feed,,,"careers page error (ConnectionError); no supported hiring system found (JavaScript-built page, own portal or blocked)"
+Ecom Express,Logistics,,https://www.ecomexpress.in/careers,,no feed,,,"careers page error (SSLError); no supported hiring system found (JavaScript-built page, own portal or blocked)"
+FedEx,Logistics,,https://careers.fedex.com/,,no feed,,,"careers page opens; no supported hiring system found (JavaScript-built page, own portal or blocked)"
+Maersk,Logistics,,https://www.maersk.com/careers,,no feed,,,"careers page opens; no supported hiring system found (JavaScript-built page, own portal or blocked)"
+Shiprocket,Logistics,,https://www.shiprocket.in/careers/,,no feed,,,careers page 404; no supported hiring system found
+Xpressbees,Logistics,,https://www.xpressbees.com/careers,,no feed,,,"careers page opens; no supported hiring system found (JavaScript-built page, own portal or blocked)"
+3M,Manufacturing & industrial,,https://www.3m.com/3M/en_US/careers-us/,,no feed,,,careers page 403; no supported hiring system found
+Afcons,Manufacturing & industrial,,https://www.afcons.com/en/careers,,no feed,,,careers page 307; no supported hiring system found
+Alfa Laval,Manufacturing & industrial,,https://www.alfalaval.com/careers/,,no feed,,,"careers page opens; no supported hiring system found (JavaScript-built page, own portal or blocked)"
+Bharat Forge,Manufacturing & industrial,,https://www.bharatforge.com/careers,,no feed,,,careers page 404; no supported hiring system found
+Blue Star,Manufacturing & industrial,,https://www.bluestarindia.com/careers,,no feed,,,"careers page opens; no supported hiring system found (JavaScript-built page, own portal or blocked)"
+Crompton,Manufacturing & industrial,,https://www.crompton.co.in/pages/careers,,no feed,,,"careers page opens; no supported hiring system found (JavaScript-built page, own portal or blocked)"
+Cummins India,Manufacturing & industrial,,https://www.cumminsindia.com/careers,,no feed,,,careers page 307; no supported hiring system found
+Dalmia Bharat,Manufacturing & industrial,,https://www.dalmiabharat.com/careers/,,no feed,,,"careers page opens; no supported hiring system found (JavaScript-built page, own portal or blocked)"
+Dixon,Manufacturing & industrial,,https://www.dixoninfo.com/careers,,no feed,,,"careers page opens; no supported hiring system found (JavaScript-built page, own portal or blocked)"
+Finolex Cables,Manufacturing & industrial,,https://www.finolex.com/careers,,no feed,,,"careers page opens; no supported hiring system found (JavaScript-built page, own portal or blocked)"
+Grundfos,Manufacturing & industrial,,https://www.grundfos.com/careers,,no feed,,,"careers page error (ReadTimeout); no supported hiring system found (JavaScript-built page, own portal or blocked)"
+Havells,Manufacturing & industrial,,https://www.havells.com/en/discover-havells/careers.html,,no feed,,,careers page 406; no supported hiring system found
+Infra.Market,Manufacturing & industrial,,https://www.infra.market/careers,,no feed,,,"careers page opens; no supported hiring system found (JavaScript-built page, own portal or blocked)"
+KEI,Manufacturing & industrial,,https://www.kei-ind.com/careers/,,no feed,,,careers page 404; no supported hiring system found
+Kirloskar Brothers,Manufacturing & industrial,,https://www.kirloskarpumps.com/careers/,,no feed,,,careers page 503; no supported hiring system found
+L&T Technology Services,Manufacturing & industrial,,https://www.ltts.com/careers,,no feed,,,"careers page opens; no supported hiring system found (JavaScript-built page, own portal or blocked)"
+Moglix,Manufacturing & industrial,,https://www.moglix.com/careers,,no feed,,,careers page 404; no supported hiring system found
+OfBusiness,Manufacturing & industrial,,https://www.ofbusiness.com/careers,,no feed,,,careers page 410; no supported hiring system found
+Polycab,Manufacturing & industrial,,https://polycab.com/careers/,,no feed,,,"careers page opens; no supported hiring system found (JavaScript-built page, own portal or blocked)"
+Rockwell Automation,Manufacturing & industrial,,https://www.rockwellautomation.com/en-us/company/careers.html,,no feed,,,careers page 403; no supported hiring system found
+Sasken,Manufacturing & industrial,,https://www.sasken.com/careers,,no feed,,,"careers page opens; no supported hiring system found (JavaScript-built page, own portal or blocked)"
+Tata Communications,Manufacturing & industrial,,https://www.tatacommunications.com/careers/,,no feed,,,careers page 404; no supported hiring system found
+Tata Elxsi,Manufacturing & industrial,,https://www.tataelxsi.com/careers,,no feed,,,"careers page opens; no supported hiring system found (JavaScript-built page, own portal or blocked)"
+Tata Projects,Manufacturing & industrial,,https://www.tataprojects.com/careers,,no feed,,,"careers page opens; no supported hiring system found (JavaScript-built page, own portal or blocked)"
+Vedanta,Manufacturing & industrial,,https://www.vedantalimited.com/eng/careers.php,,no feed,,,careers page 404; no supported hiring system found
+Voltas,Manufacturing & industrial,,https://www.voltas.com/careers,,no feed,,,careers page 404; no supported hiring system found
+Zetwerk,Manufacturing & industrial,,https://www.zetwerk.com/careers/,,no feed,,,"careers page opens; no supported hiring system found (JavaScript-built page, own portal or blocked)"
+Alembic,Pharma & biotech,,https://www.alembicpharmaceuticals.com/careers/,,no feed,,,"careers page error (SSLError); no supported hiring system found (JavaScript-built page, own portal or blocked)"
+Alkem,Pharma & biotech,,https://www.alkemlabs.com/careers,,no feed,,,careers page 404; no supported hiring system found
+Aragen,Pharma & biotech,,https://www.aragen.com/careers/,,no feed,,,"careers page opens; no supported hiring system found (JavaScript-built page, own portal or blocked)"
+Bharat Biotech,Pharma & biotech,,https://www.bharatbiotech.com/careers.html,,no feed,,,"careers page error (ConnectionError); no supported hiring system found (JavaScript-built page, own portal or blocked)"
+Biocon,Pharma & biotech,,https://www.biocon.com/careers/,,no feed,,,"careers page error (SSLError); no supported hiring system found (JavaScript-built page, own portal or blocked)"
+Biocon Biologics,Pharma & biotech,,https://www.bioconbiologics.com/careers/,,no feed,,,"careers page error (SSLError); no supported hiring system found (JavaScript-built page, own portal or blocked)"
+Biological E,Pharma & biotech,,https://www.biologicale.com/careers.html,,no feed,,,"careers page opens; no supported hiring system found (JavaScript-built page, own portal or blocked)"
+Divis,Pharma & biotech,,https://www.divislabs.com/careers/,,no feed,,,careers page 404; no supported hiring system found
+Gland Pharma,Pharma & biotech,,https://www.glandpharma.com/careers,,no feed,,,"careers page opens; no supported hiring system found (JavaScript-built page, own portal or blocked)"
+Granules,Pharma & biotech,,https://granules.com/careers/,,no feed,,,careers page 404; no supported hiring system found
+Hetero,Pharma & biotech,,https://www.heteroworld.com/careers.php,,no feed,,,"careers page error (ConnectionError); no supported hiring system found (JavaScript-built page, own portal or blocked)"
+Intas,Pharma & biotech,,https://www.intaspharma.com/careers/,,no feed,,,"careers page opens; no supported hiring system found (JavaScript-built page, own portal or blocked)"
+Ipca,Pharma & biotech,,https://www.ipca.com/careers/,,no feed,,,"careers page opens; no supported hiring system found (JavaScript-built page, own portal or blocked)"
+IQVIA,Pharma & biotech,,https://jobs.iqvia.com/,,no feed,,,careers page 403; no supported hiring system found
+Jubilant,Pharma & biotech,,https://www.jubilantpharmova.com/careers,,no feed,,,careers page 404; no supported hiring system found
+Laurus Labs,Pharma & biotech,,https://www.lauruslabs.com/careers/,,no feed,,,careers page 404; no supported hiring system found
+Mankind Pharma,Pharma & biotech,,https://www.mankindpharma.com/careers,,no feed,,,"careers page opens; no supported hiring system found (JavaScript-built page, own portal or blocked)"
+Natco,Pharma & biotech,,https://www.natcopharma.co.in/careers/,,no feed,,,careers page 404; no supported hiring system found
+Serum Institute,Pharma & biotech,,https://www.seruminstitute.com/careers.php,,no feed,,,"careers page opens; no supported hiring system found (JavaScript-built page, own portal or blocked)"
+Strides,Pharma & biotech,,https://www.strides.com/careers.html,,no feed,,,"careers page opens; no supported hiring system found (JavaScript-built page, own portal or blocked)"
+Syneos Health,Pharma & biotech,,https://syneoshealth.com/careers,,no feed,,,careers page 403; no supported hiring system found
+Torrent Pharma,Pharma & biotech,,https://www.torrentpharma.com/careers,,no feed,,,careers page 403; no supported hiring system found
+Viatris,Pharma & biotech,,https://careers.viatris.com/,,no feed,,,"careers page error (ConnectionError); no supported hiring system found (JavaScript-built page, own portal or blocked)"
+Wockhardt,Pharma & biotech,,https://www.wockhardt.com/careers/,,no feed,,,"careers page opens; no supported hiring system found (JavaScript-built page, own portal or blocked)"
+Zydus,Pharma & biotech,,https://www.zyduslife.com/careers,,no feed,,,"careers page error (SSLError); no supported hiring system found (JavaScript-built page, own portal or blocked)"
+(company ids on smartrecruiters),Global companies (all sectors),smartrecruiters,,,summary,,,"231 company ids tried; India hits added above (Syngenta, Louis Dreyfus Company, Expeditors); others listed as not added or had no SmartRecruiters page"
+"(startup board names on greenhouse, lever, ashby)",Startups (all sectors),greenhouse/lever/ashby,,,summary,,,"366 board names tried on each of the 3 systems; India hits added above (Tide, Coursera, ChargePoint, Dozee, Veeva, CynLr); boards with no India jobs: wise, slice, porter, bluestone, even, ditto, bounce, fpl, scaler, pilgrim, navi, zeno; no board under the other names"
