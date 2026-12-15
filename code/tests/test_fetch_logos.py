@@ -7,6 +7,7 @@ import threading
 import time
 import unittest
 import zlib
+from pathlib import Path
 from unittest.mock import patch
 
 import requests
@@ -275,6 +276,14 @@ class SvgTests(unittest.TestCase):
         }
         for text, reason in cases.items():
             self.assertEqual(problem(text), reason, text)
+
+    def test_an_embedded_picture_over_100_kb_is_refused(self):
+        limit = fetch_logos.MAX_SVG_DATA_BYTES
+        head = "data:image/png;base64,"
+        ok = f'<svg><image href="{head}{"A" * (limit - len(head))}"/></svg>'
+        big = f'<svg><image href="{head}{"A" * (limit - len(head) + 1)}"/></svg>'
+        self.assertEqual(fetch_logos.svg_problem(ok), "")
+        self.assertEqual(fetch_logos.svg_problem(big), "embedded picture too big (over 100 KB)")
 
     def test_safe_svgs_pass(self):
         self.assertEqual(fetch_logos.svg_problem(SVG_SQUARE.decode()), "")
@@ -890,6 +899,110 @@ class MainTests(unittest.TestCase):
             self.assertEqual((code, fetch.call_args.kwargs["redo"]), (0, False), argv)
         with patch("sys.stderr", io.StringIO()), self.assertRaises(SystemExit):
             fetch_logos.main(["--missing", "--all"])
+
+
+FIXTURES = Path(__file__).resolve().parent / "fixtures"
+
+
+class LogoFileTests(unittest.TestCase):
+    """--file: hand-picked logos from tests/fixtures/logos (standing in for downloads/logos)."""
+
+    def setUp(self):
+        patcher = patch.multiple(fetch_logos, PROJECT_DIR=FIXTURES, LOGO_FILES=FIXTURES / "logos")
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def test_paths_outside_the_logo_folder_are_refused(self):
+        for text in (r"logos\..\psu_cases.json", r"C:\Windows\win.ini", "logos", r"logos\.", r"..\logos\mark.svg",
+                     "", str(Path(__file__))):
+            with self.assertRaises(ValueError, msg=text):
+                fetch_logos.logo_file_path(text)
+        with self.assertRaisesRegex(ValueError, "no such file"):
+            fetch_logos.logo_file_path(r"logos\missing.svg")
+        self.assertEqual(fetch_logos.logo_file_path(r"logos\mark.svg"), (FIXTURES / "logos" / "mark.svg").resolve())
+        self.assertEqual(fetch_logos.logo_file_path(str(FIXTURES / "logos" / "blue.png")).name, "blue.png")
+
+    def test_a_png_file_goes_straight_to_the_checks(self):
+        icon, reason = fetch_logos.icon_from_file(fetch_logos.logo_file_path(r"logos\blue.png"), None)
+        self.assertEqual((icon.ext, icon.width, icon.height, reason), ("png", 64, 48, ""))
+        self.assertEqual(icon.source, r"file logos\blue.png")
+
+    def test_an_svg_file_is_checked_and_drawn(self):
+        drawn = []
+        icon, _ = fetch_logos.icon_from_file(fetch_logos.logo_file_path(r"logos\mark.svg"),
+                                             lambda text: (drawn.append(text) or png(256, 192), ""))
+        self.assertEqual((icon.ext, icon.width, icon.source), ("png", 256, r"file logos\mark.svg [SVG]"))
+        self.assertIn("Test logo", drawn[0])
+        icon, reason = fetch_logos.icon_from_file(fetch_logos.logo_file_path(r"logos\unsafe.svg"),
+                                                  lambda text: self.fail("must not be drawn"))
+        self.assertEqual((icon, reason), (None, "SVG refused: links to another file"))
+        self.assertEqual(fetch_logos.icon_from_file(fetch_logos.logo_file_path(r"logos\mark.svg"), None)[1],
+                         "an SVG (no SVG reader installed)")
+
+    @unittest.skipIf(RENDERER is None, "resvg_py is not installed in downloads/python_packages")
+    def test_an_svg_file_with_the_real_renderer(self):
+        icon, reason = fetch_logos.icon_from_file(fetch_logos.logo_file_path(r"logos\mark.svg"), RENDERER)
+        self.assertEqual((icon.ext, icon.width, icon.height, reason), ("png", 256, 192, ""))
+
+    def companies(self):
+        return [{"id": "c1", "name": "AMD", "website": "amd.com", "logo_url": "https://old/c1.ico?v=1"},
+                {"id": "c2", "name": "Cisco", "website": "cisco.com", "logo_url": None}]
+
+    def test_dry_run_with_files_changes_nothing_and_never_searches(self):
+        repo = FakeLogoRepo(self.companies())
+        client, get, _ = client_with(renderer=lambda text: (png(256, 192), ""))
+        files = [("amd", fetch_logos.logo_file_path(r"logos\mark.svg")),
+                 ("CISCO", fetch_logos.logo_file_path(r"logos\blue.png"))]
+        with self.assertLogs("watcher", "INFO") as logs:
+            summary = run_fetch(repo, BASE, client=client, dry_run=True, files=files)
+        self.assertEqual(summary, {"companies": 2, "ok": 2, "no_logo": 0, "failed": 0})
+        self.assertTrue(repo.redo)  # companies that already have a logo are in the list
+        self.assertEqual((repo.uploads, repo.urls, repo.removed, get.calls), ([], {}, [], []))
+        text = "\n".join(logs.output)
+        self.assertIn(r"Would save the logo of AMD (source: file logos\mark.svg [SVG], 256x192 png", text)
+        self.assertIn(r"Would save the logo of Cisco (source: file logos\blue.png, 64x48 png", text)
+
+    def test_a_file_replaces_an_existing_logo(self):
+        repo = FakeLogoRepo(self.companies())
+        client, get, _ = client_with()
+        with self.assertLogs("watcher", "INFO") as logs:
+            summary = run_fetch(repo, BASE, client=client,
+                                files=[("AMD", fetch_logos.logo_file_path(r"logos\blue.png"))])
+        self.assertEqual((summary["ok"], get.calls), (1, []))
+        self.assertEqual(repo.uploads[0][0::2], ("c1.png", "image/png"))
+        self.assertRegex(repo.urls["c1"], r"/company-logos/c1\.png\?v=[0-9a-f]{12}$")
+        self.assertEqual(repo.removed, [["c1.gif", "c1.jpg", "c1.webp", "c1.ico"]])
+        self.assertIn(r"Logo saved for AMD (source: file logos\blue.png, 64x48 png", "\n".join(logs.output))
+
+    def test_a_refused_file_is_no_logo(self):
+        repo = FakeLogoRepo(self.companies())
+        with self.assertLogs("watcher", "INFO") as logs:
+            summary = run_fetch(repo, BASE, client=client_with(renderer=lambda t: (None, "x"))[0],
+                                files=[("AMD", fetch_logos.logo_file_path(r"logos\unsafe.svg"))])
+        self.assertEqual((summary["no_logo"], repo.uploads), (1, []))
+        self.assertIn(r"No logo for AMD (file logos\unsafe.svg): SVG refused", "\n".join(logs.output))
+
+    def test_an_unknown_or_repeated_name_is_an_error(self):
+        path = fetch_logos.logo_file_path(r"logos\blue.png")
+        for files, message in (([("AMD", path), ("Nvidia", path)], "no company named 'Nvidia'"),
+                               ([("AMD", path), ("amd", path)], "given twice")):
+            repo = FakeLogoRepo(self.companies())
+            with self.assertLogs("watcher", "ERROR") as logs:
+                self.assertIsNone(run_fetch(repo, BASE, client=client_with()[0], files=files))
+            self.assertIn(message, "\n".join(logs.output))
+            self.assertEqual(repo.uploads, [])  # nothing done, also not for AMD
+
+    def test_command_line(self):
+        summary = {"companies": 1, "ok": 1, "no_logo": 0, "failed": 0}
+        code, text, fetch = MainTests.run_main(self, ["--dry-run", "--file", r"AMD=logos\mark.svg",
+                                                      "--file", r" Cisco = logos\blue.png"], summary)
+        self.assertEqual(code, 0)
+        self.assertEqual([(name, path.name) for name, path in fetch.call_args.kwargs["files"]],
+                         [("AMD", "mark.svg"), ("Cisco", "blue.png")])
+        for argv in (["--file", r"AMD=C:\Windows\win.ini"], ["--file", "AMD"], ["--file", r"=logos\mark.svg"],
+                     ["--file", r"AMD=logos\mark.svg", "--names", "AMD"], ["--file", r"AMD=logos\mark.svg", "--all"]):
+            with patch("sys.stderr", io.StringIO()), self.assertRaises(SystemExit, msg=argv):
+                fetch_logos.main(argv)
 
 
 class FakeStorageBucket:
