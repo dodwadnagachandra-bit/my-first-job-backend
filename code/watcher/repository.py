@@ -9,6 +9,7 @@ PAGE_SIZE = 1000
 CHUNK_SIZE = 25  # ids travel inside the web address of the request, and PSU ids are long links
 ALERT_MAX_AGE_HOURS = 48  # a waiting alert older than this is dropped instead of sent (e.g. after a long outage)
 QUEUE_BATCH_SIZE = 500  # (user, job) pairs per queue_email_alerts call
+LOGO_BUCKET = "company-logos"  # public Storage bucket of the company logos (migration step 20)
 MAX_JOBS_PER_EMAIL = 100  # jobs in one alert email (= notifier.MAX_JOBS); the rest wait for the user's next email
 
 
@@ -190,6 +191,31 @@ class SupabaseRepository:
         (not tried; they go back at once). Returns False when the batch was already finished."""
         answer = self.client.rpc("finish_user_email_batch", {"p_batch_id": batch_id, "p_outcome": outcome}).execute()
         return answer.data is True
+
+    # Company logos (database/migration_step20_company_logos.sql, code/fetch_logos.py).
+    def get_logo_companies(self, redo=False):
+        """Active companies with a website: [{id, name, website, logo_url}], by name. Without redo only those that
+        have no logo yet."""
+        def query():
+            q = (self.client.table("companies").select("id,name,website,logo_url").eq("active", True)
+                 .not_.is_("website", "null"))
+            if not redo:
+                q = q.is_("logo_url", "null")
+            return q.order("name").order("id")
+        return self._all_rows(query)
+
+    def upload_logo(self, path, data, content_type):
+        """Stores (or replaces) one file in the public Storage bucket "company-logos"."""
+        self.client.storage.from_(LOGO_BUCKET).upload(
+            path, data, {"content-type": content_type, "cache-control": "86400", "upsert": "true"})
+
+    def remove_logos(self, paths):
+        """Deletes files from the logo bucket (names that do not exist are simply skipped by Storage)."""
+        if paths:
+            self.client.storage.from_(LOGO_BUCKET).remove(list(paths))
+
+    def set_logo_url(self, company_id, logo_url):
+        self.client.table("companies").update({"logo_url": logo_url}).eq("id", company_id).execute()
 
 
 def _job_from_row(row):
