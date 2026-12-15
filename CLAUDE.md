@@ -109,7 +109,10 @@ Keep it tidy: no walkthrough or one-time debug files. Paths below without a fold
 * `run_once.py`: one full check. `check_feed.py <ats_type> <slug> [filter] [days]`: test one company.
 * `fetch_logos.py [--missing | --all] [--limit N] [--names "A,B"] [--dry-run]` (run BY HAND from `code`, never
   automatic; `--names` = only these exact names, any case; `--dry-run` = only logs "Would save the logo of X
-  (source: ...)", reads the company list but uploads and changes nothing): for each active company with a
+  (source: ...)", reads the company list but uploads and changes nothing; `--file "AMD=downloads\logos\amd.svg"`
+  (repeatable, not with --names/--limit/--all) = hand-picked file, ONLY inside `downloads\logos` (checked before any
+  disk access), for exactly these companies (unknown name = error, nothing done), replaces an existing logo, same
+  checks as a header logo; hand-picked so far: AMD (arrow mark, black) and Cisco (newsroom SVG)): for each active company with a
   `website` and no `logo_url` (`--missing`, the default; `--all` = redo all; it can swap a saved logo for one from another source, so first run `--all --dry-run` and read the "Would save" lines) downloads its icon once (sources in
   order: Google favicons 128 px, DuckDuckGo, both again for `www.<website>`, then the home page `https://<website>/`
   (or `www.` when that is unreadable): (a) its `<link rel="apple-touch-icon"/"icon" sizes=...>` icons biggest first
@@ -128,7 +131,7 @@ Keep it tidy: no walkthrough or one-time debug files. Paths below without a fold
   ONLY in `downloads/python_packages`, in no requirements file; GitHub never runs fetch_logos; without it SVGs are
   skipped with one log line) through `watcher/svg_render.py` as a separate program (`python -I`, 10 s limit) into a
   PNG 256 px on the longer side, transparent; only that PNG is stored. SVGs with `<script`, `<foreignObject`,
-  `<!ENTITY`, `@import` or any href/url() other than `#...` / data:image/png|jpeg|gif|webp are refused BEFORE
+  `<!ENTITY`, `@import` or any href/url() other than `#...` / data:image/png|jpeg|gif|webp (max 100 KB) are refused BEFORE
   drawing (resvg reads local files named in `<image href="C:/...">`; it has no network code). Uploads it to the
   public Storage bucket `company-logos` as `<company id>.<png|ico|gif|jpg|webp>` (ICO with a PNG inside -> that PNG)
   with upsert, then deletes that company's files with the other extensions (failure = warning only), and
@@ -189,14 +192,16 @@ Sign-in tested on King's phone 6 Dec 2026),
   `fetch_logos.py` run the same day: 183 of 222 got a logo, 39 none with the two services only (Cisco, BEL, AMD,
   most PSUs, ...); the home-page and www sources were added afterwards; after two more runs 28 were still without
   a logo, so SVG logos, header logos, og:image and mask-icon were added 15 Dec 2026; the run that day (`--dry-run` for all 28, read by eye, then `--names` for the 8 good picks)
-  saved BEL, DRDO, Fiserv, HPCL, Lupin, SAIL, Tata Motors, Vodafone: 202 of 222 have a logo. Asian Paints' og:image
-  was a photo (left out). Still none (sites block us, 16 px icons only, too-wide wordmarks or a white logo): AMD,
-  Boeing, Bunge, Cadence, Cisco, CNH, Corteva, DHL, Eaton, Haleon, Kraft Heinz, Lowe's, NTPC, State Street, Syngene,
+  saved BEL, DRDO, Fiserv, HPCL, Lupin, SAIL, Tata Motors, Vodafone: 202 of 222 have a logo; then AMD (arrow mark, black)
+  and Cisco (newsroom SVG) by hand with `--file` from `downloads\logos`: 204 of 222. Asian Paints' og:image
+  was a photo (left out). Still none (sites block us, 16 px icons only, too-wide wordmarks or a white logo; fix one
+  by saving a logo file in `downloads\logos` and running `--file`):
+  Boeing, Bunge, Cadence, CNH, Corteva, DHL, Eaton, Haleon, Kraft Heinz, Lowe's, NTPC, State Street, Syngene,
   Synopsys, Tata Steel, Thermo Fisher, Zensar, Asian Paints. SVG drawing needs `resvg_py` in `downloads\python_packages`
   (PC only; without it SVGs are skipped). Tested on PGlite in `supabase/functions/tests/company_logos_sql_test.ts`.
   NEW COMPANY: give it a `website` in its insert (or `update companies set website = ...`), then run
   `python fetch_logos.py` from `code` (only companies without a logo are fetched).
-* Tests: from the `code` folder, `python -m unittest discover -s tests` (about 370 tests, all offline; the real-SVG ones skip without resvg_py). Run before every commit.
+* Tests: from the `code` folder, `python -m unittest discover -s tests` (about 385 tests, all offline; the real-SVG ones skip without resvg_py). Run before every commit.
   `tests/fixtures/workday_cases.json` = Workday cases shared by the Python reader (`tests/test_workday_port.py`) and the
   Edge Function port (`supabase/functions/tests/workday_checker_test.ts`): change both readers together.
   Edge Function tests (Deno 2 is in `downloads/deno`, its cache in `downloads/deno_cache`), from the top folder in
