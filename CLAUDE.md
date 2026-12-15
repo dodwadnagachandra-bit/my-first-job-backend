@@ -51,7 +51,11 @@ picker (finished = at least one role OR company saved; `src/lib/routing.ts`), ta
 "My roles" (default) = user_keywords OR user_companies, one query, the push/email rule / "PSU" / "Private
 companies" = every job with ats_type <> 'psu' (10 Dec 2026; were "My roles/companies"/"PSU"/"All", before that
 "My companies" + "My roles"; `src/lib/feed.ts` `toFeedChip` maps old values); PSU cards light orange; new look
-10 Dec 2026: letter tiles, "New" badge < 24 h, skeleton loading, every colour/size in `src/theme.ts`) + Profile (has "Email alerts" on/off, table
+10 Dec 2026: letter tiles, "New" badge < 24 h, skeleton loading, every colour/size in `src/theme.ts`; 14 Dec 2026: company
+logos from `companies.logo_url` on a white tile in `src/components/CompanyAvatar.tsx` (shown from the first frame,
+no letter flash; letter tile on error / without logo; `src/lib/logoCache.ts` = session cache of loaded/failed
+addresses (500 max, failures retried after 5 min) + `prefetchCompanyLogos` (Image.prefetch, 60 per call) in the Jobs
+screen and company picker), migration 20) + Profile (has "Email alerts" on/off, table
 `user_settings`, migration 18), push alerts (expo-notifications; need a
 development build, `eas.json`, package `com.myfirstjob.app`; not in Expo Go; `npm start` = Expo Go,
 `npm run start:dev` = development build; `App\.env` may hold only the two EXPO_PUBLIC_SUPABASE_ settings, metro checks),
@@ -103,6 +107,34 @@ Keep it tidy: no walkthrough or one-time debug files. Paths below without a fold
   3 polite tries, DeviceNotRegistered tokens deleted, no receipts polling yet. On by default; `PUSH_ALERTS=off`
   disables; optional `EXPO_ACCESS_TOKEN`. `checker.run_all` also returns `new_job_company_ids`.
 * `run_once.py`: one full check. `check_feed.py <ats_type> <slug> [filter] [days]`: test one company.
+* `fetch_logos.py [--missing | --all] [--limit N] [--names "A,B"] [--dry-run]` (run BY HAND from `code`, never
+  automatic; `--names` = only these exact names, any case; `--dry-run` = only logs "Would save the logo of X
+  (source: ...)", reads the company list but uploads and changes nothing): for each active company with a
+  `website` and no `logo_url` (`--missing`, the default; `--all` = redo all; it can swap a saved logo for one from another source, so first run `--all --dry-run` and read the "Would save" lines) downloads its icon once (sources in
+  order: Google favicons 128 px, DuckDuckGo, both again for `www.<website>`, then the home page `https://<website>/`
+  (or `www.` when that is unreadable): (a) its `<link rel="apple-touch-icon"/"icon" sizes=...>` icons biggest first
+  plus `/apple-touch-icon.png` (max 5 of these), (b) SVG icons (`type=image/svg+xml`/.svg, sizes=any = big),
+  (c) header logos: first 3 `<img>` whose src/alt (max 5 words)/class/id or surrounding link's class/id says "logo",
+  inside `<header>`/`<nav>` or a home link first; skipped: .jpg, links to another site, words in `LOGO_SKIP_WORDS`
+  (facebook, partner, background, white, ...); allowed up to 4:1, max 1000 px, short side >= 32,
+  (d) `og:image` only when <= 1.5:1 (the usual 1200x630 banner is 1.9:1), (e) `mask-icon` last; max 8 files per
+  page, >= 64 px short side ends the search, else the longest short side wins; pictures are asked with
+  Accept-Language and the site (not page) as Referer (cisco.com needs that); home-page addresses
+  only http/https to public IPs (`psu_download.check_address`, also per redirect, max 5), 512 KB read cap, 30 s per
+  body (read in a helper thread, 1 KB pieces); the log line "Logo saved for X (source: ...)" names the winner;
+  refuses non-200, non-images, < 32x32 px, > 512 KB, hashes in `KNOWN_DEFAULT_ICON_SHA256`, PNGs (up to 300k px,
+  every PNG type except interlaced) that are (almost) empty or white = invisible on the white tile).
+  SVG: drawn by the OPTIONAL library `resvg_py` 0.5.0 (MIT, Rust resvg 0.48 inside, no other programs; installed
+  ONLY in `downloads/python_packages`, in no requirements file; GitHub never runs fetch_logos; without it SVGs are
+  skipped with one log line) through `watcher/svg_render.py` as a separate program (`python -I`, 10 s limit) into a
+  PNG 256 px on the longer side, transparent; only that PNG is stored. SVGs with `<script`, `<foreignObject`,
+  `<!ENTITY`, `@import` or any href/url() other than `#...` / data:image/png|jpeg|gif|webp are refused BEFORE
+  drawing (resvg reads local files named in `<image href="C:/...">`; it has no network code). Uploads it to the
+  public Storage bucket `company-logos` as `<company id>.<png|ico|gif|jpg|webp>` (ICO with a PNG inside -> that PNG)
+  with upsert, then deletes that company's files with the other extensions (failure = warning only), and
+  sets `logo_url` (public URL + `?v=<sha256 12>` so phones reload a changed logo). 1 s between requests, 3 polite
+  tries, one company's error never stops it; summary "Logos: N saved, N without a usable logo, N failed"; exit 1
+  if any failed. Phones load logos only from our Supabase, never from Google (privacy).
 * `probe_careers.py` + `data/career_links.csv`: detects which system each career page uses (run on GitHub).
 * `test_candidates.py` + `data/candidates.csv`: tries readers on real sites (run on GitHub, writes data/test_results.csv).
 * `database/`: `schema.sql`, `migration_step3.sql`, `migration_step5.sql`, `seed_companies.sql`, and
@@ -148,7 +180,23 @@ Sign-in tested on King's phone 6 Dec 2026),
   about +3 min per GitHub run, which took 4.5-6.7 min before, so the workflow's `timeout-minutes` went from 10 to
   14). APPLIED 11 Dec 2026 (222 companies, 157 on GitHub). Every company tried (365 rows:
   added, Workday-later, no reader, no feed, with reasons) is in `data/step19_candidates.csv`.
-* Tests: from the `code` folder, `python -m unittest discover -s tests` (about 300 tests, all offline). Run before every commit.
+  `migration_step20_company_logos.sql` (company logos: `companies.website` = main domain, e.g. bosch.com, NOT the
+  ATS host; a check allows only a plain lower-case domain); `companies.logo_url` (https only, NULL = letter tile);
+  public Storage bucket `company-logos` (512 KB, images only, no storage.objects policy = only service_role writes,
+  nobody can list); websites for all 222 companies, matched by ats_type+ats_slug, fallback by name, only empty ones
+  filled; a notice lists active companies still without a website. anon/authenticated read the new columns through
+  the existing table grants; run again, the bucket insert puts public/size/types back). APPLIED 14 Dec 2026;
+  `fetch_logos.py` run the same day: 183 of 222 got a logo, 39 none with the two services only (Cisco, BEL, AMD,
+  most PSUs, ...); the home-page and www sources were added afterwards; after two more runs 28 were still without
+  a logo, so SVG logos, header logos, og:image and mask-icon were added 15 Dec 2026; the run that day (`--dry-run` for all 28, read by eye, then `--names` for the 8 good picks)
+  saved BEL, DRDO, Fiserv, HPCL, Lupin, SAIL, Tata Motors, Vodafone: 202 of 222 have a logo. Asian Paints' og:image
+  was a photo (left out). Still none (sites block us, 16 px icons only, too-wide wordmarks or a white logo): AMD,
+  Boeing, Bunge, Cadence, Cisco, CNH, Corteva, DHL, Eaton, Haleon, Kraft Heinz, Lowe's, NTPC, State Street, Syngene,
+  Synopsys, Tata Steel, Thermo Fisher, Zensar, Asian Paints. SVG drawing needs `resvg_py` in `downloads\python_packages`
+  (PC only; without it SVGs are skipped). Tested on PGlite in `supabase/functions/tests/company_logos_sql_test.ts`.
+  NEW COMPANY: give it a `website` in its insert (or `update companies set website = ...`), then run
+  `python fetch_logos.py` from `code` (only companies without a logo are fetched).
+* Tests: from the `code` folder, `python -m unittest discover -s tests` (about 370 tests, all offline; the real-SVG ones skip without resvg_py). Run before every commit.
   `tests/fixtures/workday_cases.json` = Workday cases shared by the Python reader (`tests/test_workday_port.py`) and the
   Edge Function port (`supabase/functions/tests/workday_checker_test.ts`): change both readers together.
   Edge Function tests (Deno 2 is in `downloads/deno`, its cache in `downloads/deno_cache`), from the top folder in
@@ -250,8 +298,8 @@ Sign-in tested on King's phone 6 Dec 2026),
 ## Database (Supabase, project id jycbjzjclojsciozgitd)
 Tables `companies` (ats_type, ats_slug, careers_url, fetch_filter, active, last_checked_at) and
 `jobs` (unique company_id+external_id, is_open, posted_at). RLS on. The backend uses the SECRET key
-(server only, never in the app). To add a company: insert a row into `companies`, then keep
-`database/seed_companies.sql` in step.
+(server only, never in the app). To add a company: insert a row into `companies` (with its `website`, migration
+20), then keep `database/seed_companies.sql` in step, and run `python fetch_logos.py` from `code` for its logo.
 
 ## Slug formats (ats_slug) and filter
 * workday `tenant/wdN/Site` (filter `India` also drops non-Indian locations) | eightfold `host/domain` | oraclecloud `host/siteNumber`
@@ -335,6 +383,7 @@ every 15 min) starts it through workflow_dispatch with a fine-grained token `cro
 4. Design screens and the final logo already exist in Canva (design id DAHbwdibrCs) and a design canvas.
 
 ## Conventions
-* Python 3.12 on GitHub, 3.13 on King's PC. Libraries: requests, supabase, python-dotenv.
+* Python 3.12 on GitHub, 3.13 on King's PC. Libraries: requests, supabase, python-dotenv. Only on King's PC, in
+  `downloads/python_packages`: pypdf, truststore, resvg_py (SVG logos, optional).
 * Retry 429 politely; page delay 1 second; never hammer a site.
 * Commit messages end with the Co-Authored-By line used in this repo.
