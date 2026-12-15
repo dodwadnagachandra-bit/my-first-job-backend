@@ -8,6 +8,9 @@
 #   python fetch_logos.py --limit 5  only the first 5 (a quick try)
 #   python fetch_logos.py --names "NTPC,AMD"   only these companies (exact names, any case)
 #   python fetch_logos.py --dry-run ...        only reports which source would win; uploads and changes NOTHING
+#   python fetch_logos.py --file "AMD=downloads\logos\amd.svg" [--file ...]   hand-picked file (only inside
+#                                      downloads\logos) for these companies only, replacing a logo they already have;
+#                                      checked like a header logo (SVG rules, size, up to 4:1, not white or empty)
 # Icon sources, in this order (the first usable icon wins; the log line "Logo saved for ..." names the source):
 #   1. Google's favicon service (asks for 128 px), 2. DuckDuckGo's icon service, for the website (e.g. cisco.com),
 #   3./4. the same two services for www.<website> (some sites give their icon only there),
@@ -38,6 +41,7 @@ import argparse
 import hashlib
 import importlib.util
 import logging
+import os
 import re
 import subprocess
 import sys
@@ -52,7 +56,7 @@ from urllib.parse import urljoin, urlsplit
 import requests
 
 from watcher.config import load_settings
-from watcher.psu_download import LIBRARIES, check_address, new_session
+from watcher.psu_download import DOWNLOADS, LIBRARIES, check_address, new_session
 from watcher.repository import LOGO_BUCKET, create_repository
 
 log = logging.getLogger("watcher")
@@ -88,6 +92,8 @@ SVG_SIDE = 256  # an SVG is drawn this big on its longer side
 SVG_SECONDS = 10  # time limit for drawing one SVG
 NO_RENDERER = 3  # exit code of watcher/svg_render.py when resvg_py is missing
 SVG_RENDER_SCRIPT = Path(__file__).resolve().with_name("watcher") / "svg_render.py"
+PROJECT_DIR = DOWNLOADS.parent  # --file paths are relative to the project folder
+LOGO_FILES = DOWNLOADS / "logos"  # hand-picked logo files (--file) must be inside this folder
 # A PNG with fewer visible pixels than this share counts as empty; with fewer visible NON-white pixels as white.
 MIN_VISIBLE_SHARE = 0.005
 # A picture with a transparent background (fewer visible pixels than OPAQUE_SHARE) whose visible pixels are at least
@@ -97,6 +103,7 @@ WHITE_SHARE = 0.85
 CHECK_PIXELS_MAX = 300_000  # pixels: bigger PNGs are not decoded for the empty/white check (time)
 KIND_ICON, KIND_SVG, KIND_LOGO, KIND_OG, KIND_MASK = "icon", "svg icon", "header logo", "og:image", "mask-icon"
 OG_PROPERTIES = frozenset({"og:image", "og:image:url", "og:image:secure_url"})
+MAX_SVG_DATA_BYTES = 100 * 1024  # an embedded data: picture in an SVG may be at most this long
 SAFE_DATA_IMAGES = ("data:image/png", "data:image/jpeg", "data:image/jpg", "data:image/gif", "data:image/webp")
 REDIRECT_STATUSES = frozenset({301, 302, 303, 307, 308})
 HEADERS = {"User-Agent": "Mozilla/5.0 (compatible; logo-fetcher/1.0)", "Accept": "image/*"}
@@ -259,6 +266,8 @@ def svg_problem(text):
         value = value.strip()
         if not value.startswith("#") and not value.startswith(SAFE_DATA_IMAGES):
             return "links to another file"
+        if value.startswith(SAFE_DATA_IMAGES) and len(value) > MAX_SVG_DATA_BYTES:
+            return f"embedded picture too big (over {MAX_SVG_DATA_BYTES // 1024} KB)"
     for _quote, value in _SVG_URL_RE.findall(low):
         if not value.strip().startswith("#"):
             return "links to another file"
@@ -882,36 +891,111 @@ def _pick_names(companies, names, redo):
     return picked
 
 
-def fetch_logos(repo, supabase_url, redo=False, limit=None, client=None, secret=None, names=None, dry_run=False):
+def _inside(path, folder):
+    """True when the (absolute) path lies inside folder (not the folder itself). Compares text only."""
+    path, folder = os.path.normcase(os.path.abspath(path)), os.path.normcase(os.path.abspath(folder))
+    try:
+        return path != folder and os.path.commonpath([path, folder]) == folder
+    except ValueError:  # another drive
+        return False
+
+
+def logo_file_path(text):
+    """The resolved Path of a hand-picked logo file given relative to the project folder (or absolute), or ValueError
+    when it is not an existing file inside downloads/logos. The text is checked BEFORE anything is looked up on disk,
+    so a path outside the folder (absolute, or with ..) is never touched; after resolving links it is checked again."""
+    text = (text or "").strip().strip('"')
+    if not text:
+        raise ValueError("no file given")
+    joined = os.path.join(str(PROJECT_DIR), text)  # an absolute text replaces PROJECT_DIR
+    if not _inside(joined, LOGO_FILES):
+        raise ValueError(f"{text!r} is not inside downloads\\logos")
+    real = Path(os.path.abspath(joined)).resolve()
+    if not _inside(real, Path(LOGO_FILES).resolve()):
+        raise ValueError(f"{text!r} leads outside downloads\\logos")
+    if not real.is_file():
+        raise ValueError(f"{text!r}: no such file in downloads\\logos")
+    return real
+
+
+def _file_label(path):
+    try:
+        return str(Path(path).relative_to(Path(PROJECT_DIR).resolve()))
+    except ValueError:
+        return Path(path).name
+
+
+def icon_from_file(path, renderer):
+    """An Icon from a hand-picked file (checked like a header logo: up to 4:1, white/empty refused), or
+    (None, reason). An SVG goes through svg_problem and the renderer like a downloaded one."""
+    try:
+        with open(path, "rb") as file:
+            data = file.read(MAX_BYTES + 1)
+    except OSError as error:
+        return None, f"file not readable ({type(error).__name__})"
+    return usable_icon(data, f"file {_file_label(path)}", KIND_LOGO, renderer)
+
+
+def _pick_files(companies, files):
+    """[(company, path)] for the --file pairs [(name, path)], or None (logged) when a name is unknown or repeated."""
+    by_name = {(company.get("name") or "").strip().lower(): company for company in companies}
+    picked, seen = [], set()
+    for name, path in files:
+        key = name.strip().lower()
+        if key not in by_name:
+            log.error("--file: no company named %r (active, with a website); nothing done", name)
+            return None
+        if key in seen:
+            log.error("--file: %r is given twice; nothing done", name)
+            return None
+        seen.add(key)
+        picked.append((by_name[key], path))
+    return picked
+
+
+def fetch_logos(repo, supabase_url, redo=False, limit=None, client=None, secret=None, names=None, dry_run=False,
+                files=None):
     """Fetches and stores the logos. Returns {companies, ok, no_logo, failed}, or None when the company list could
-    not be read. Never raises because of one company. names = only these companies; dry_run = only report which
-    picture would be saved (the company list is read, nothing is uploaded or changed; ok counts the finds)."""
+    not be read (or a --file name is unknown). Never raises because of one company. names = only these companies;
+    dry_run = only report which picture would be saved (the company list is read, nothing is uploaded or changed; ok
+    counts the finds); files = [(company name, Path from logo_file_path)]: ONLY these companies, each with its
+    hand-picked file instead of the search, also when it already has a logo (the new one replaces it)."""
     client = client or IconClient()
     if client.renderer is None:
         log.info("SVG icons and logos are skipped: the SVG reader resvg_py is not installed (python -m pip install "
                  "--no-cache-dir --target downloads\\python_packages resvg_py)")
     try:
-        companies = repo.get_logo_companies(redo=redo)
+        companies = repo.get_logo_companies(redo=redo or bool(files))
     except Exception as error:
         log.error("Could not read the companies (%s). Is database/migration_step20_company_logos.sql applied?",
                   _mask(f"{type(error).__name__}: {error}", secret))
         return None
-    if names:
-        companies = _pick_names(companies, names, redo)
-    if limit is not None:
-        companies = companies[:limit]
-    summary = {"companies": len(companies), "ok": 0, "no_logo": 0, "failed": 0}
-    for company in companies:
+    if files:
+        work = _pick_files(companies, files)
+        if work is None:
+            return None
+    else:
+        if names:
+            companies = _pick_names(companies, names, redo)
+        if limit is not None:
+            companies = companies[:limit]
+        work = [(company, None) for company in companies]
+    summary = {"companies": len(work), "ok": 0, "no_logo": 0, "failed": 0}
+    for company, file_path in work:
         name = company.get("name") or "?"
         website = (company.get("website") or "").strip().lower()
-        if not DOMAIN_RE.match(website):
+        if file_path is None and not DOMAIN_RE.match(website):
             log.warning("No logo for %s: website %r is not a plain domain like example.com", name, website)
             summary["no_logo"] += 1
             continue
         try:
-            icon, reason = find_icon(website, client)
+            if file_path is None:
+                icon, reason = find_icon(website, client)
+            else:
+                icon, reason = icon_from_file(file_path, client.renderer)
             if icon is None:
-                log.info("No logo for %s (%s): %s", name, website, reason)
+                where = website if file_path is None else f"file {_file_label(file_path)}"
+                log.info("No logo for %s (%s): %s", name, where, reason)
                 summary["no_logo"] += 1
                 continue
             if dry_run:
@@ -960,6 +1044,17 @@ def _name_list(text):
     return names
 
 
+def _file_pair(text):
+    """'Name=path' from --file -> (name, resolved Path inside downloads/logos)."""
+    name, sep, path = text.partition("=")
+    if not sep or not name.strip():
+        raise argparse.ArgumentTypeError(f"{text!r} is not NAME=PATH")
+    try:
+        return name.strip(), logo_file_path(path)
+    except ValueError as error:
+        raise argparse.ArgumentTypeError(str(error))
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description="Store each company's logo in Supabase Storage (once).")
     which = parser.add_mutually_exclusive_group()
@@ -971,16 +1066,22 @@ def main(argv=None):
                         help='only these companies, comma-separated exact names (any case), e.g. "NTPC,AMD"')
     parser.add_argument("--dry-run", action="store_true",
                         help="only report which picture would be saved; upload and change nothing")
+    parser.add_argument("--file", action="append", type=_file_pair, metavar='"NAME=PATH"',
+                        help=r'use this hand-picked file (inside downloads\logos, path from the project folder) as '
+                             r'the logo of this company, e.g. "AMD=downloads\logos\amd.svg"; may be given more than '
+                             'once; only these companies are done, also when they have a logo')
     args = parser.parse_args(argv)
+    if args.file and (args.names or args.limit or args.all or args.missing):
+        parser.error("--file cannot go with --names, --limit, --all or --missing")
     # Redirected to a file, Windows Python writes cp1252 and crashes on letters like "ā".
     sys.stdout.reconfigure(encoding="utf-8")
     sys.stderr.reconfigure(encoding="utf-8")
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     url, key, _ = load_settings()
     summary = fetch_logos(create_repository(url, key), url, redo=args.all, limit=args.limit, secret=key,
-                          names=args.names, dry_run=args.dry_run)
+                          names=args.names, dry_run=args.dry_run, files=args.file)
     if summary is None:
-        print("Logos: nothing done (the company list could not be read, see the error above)")
+        print("Logos: nothing done (see the error above)")
         return 1
     if args.dry_run:
         print(f"Logos (dry run, nothing saved): {summary['ok']} found, {summary['no_logo']} without a usable logo, "
