@@ -44,6 +44,11 @@ shared on LinkedIn/WhatsApp. This repo is the **backend job watcher**; the Andro
 
 ## Layout
 Top folder: `code/` (all Python), `data/` (CSV lists and results), `database/` (SQL), `TODO.md` (King's pending steps),
+`legal/` (texts of the privacy policy, delete-account page and terms), `docs/` (the same texts as web pages, plain
+HTML/CSS, LIVE since 20 Dec 2026 on GitHub Pages (repo Settings > Pages: branch main, folder /docs):
+https://dodwadnagachandra-bit.github.io/my-first-job-backend/ ; uploading a changed file to `docs/` on GitHub updates
+it in a minute or two; the 60-day promise needs King to empty the Sent folder of myfirstjob.alerts@gmail.com monthly; change text and page together; `python check_legal_pages.py` from `code`
+lists blanks like [DATE] and broken links, exit 1 until none are left; addresses used by the app: `App/src/lib/links.ts`),
 `supabase/functions/` (Edge Functions, TypeScript/Deno; see "Workday on Supabase" below),
 `App/` (Android app, Expo SDK 58 + TypeScript + React Navigation; part 1 = "Latest jobs" screen; part 2 (6 Dec 2026) =
 email-code sign-in (Supabase Auth, session in AsyncStorage), first-time steps "What roles?" (optional) then company
@@ -106,6 +111,9 @@ Keep it tidy: no walkthrough or one-time debug files. Paths below without a fold
   role keywords (`user_keywords`, rule in `watcher/keywords.py` = `App/src/lib/keywords.ts`). 100 per request,
   3 polite tries, DeviceNotRegistered tokens deleted, no receipts polling yet. On by default; `PUSH_ALERTS=off`
   disables; optional `EXPO_ACCESS_TOKEN`. `checker.run_all` also returns `new_job_company_ids`.
+* `watcher/log_privacy.py`: the GitHub run logs are PUBLIC, so `run_once.py` logs through it: no HTTP request lines (they
+  held whole user ids), and UUIDs, push tokens and email addresses in any log line become `<id>`, `<phone>`, `<email>`.
+  Alert email lines call users "user 1", "user 2" (order within that run only). Never print() user data.
 * `run_once.py`: one full check. `check_feed.py <ats_type> <slug> [filter] [days]`: test one company.
 * `fetch_logos.py [--missing | --all] [--limit N] [--names "A,B"] [--dry-run]` (run BY HAND from `code`, never
   automatic; `--names` = only these exact names, any case; `--dry-run` = only logs "Would save the logo of X
@@ -201,7 +209,7 @@ Sign-in tested on King's phone 6 Dec 2026),
   (PC only; without it SVGs are skipped). Tested on PGlite in `supabase/functions/tests/company_logos_sql_test.ts`.
   NEW COMPANY: give it a `website` in its insert (or `update companies set website = ...`), then run
   `python fetch_logos.py` from `code` (only companies without a logo are fetched).
-* Tests: from the `code` folder, `python -m unittest discover -s tests` (about 385 tests, all offline; the real-SVG ones skip without resvg_py). Run before every commit.
+* Tests: from the `code` folder, `python -m unittest discover -s tests` (about 400 tests, all offline; the real-SVG ones skip without resvg_py). Run before every commit.
   `tests/fixtures/workday_cases.json` = Workday cases shared by the Python reader (`tests/test_workday_port.py`) and the
   Edge Function port (`supabase/functions/tests/workday_checker_test.ts`): change both readers together.
   Edge Function tests (Deno 2 is in `downloads/deno`, its cache in `downloads/deno_cache`), from the top folder in
@@ -378,17 +386,21 @@ every 15 min) starts it through workflow_dispatch with a fine-grained token `cro
 
 ## Next steps
 1. Alerts: email via Resend is live since 6 Dec 2026 (one address, King's). Push (Expo + FCM) and "My roles" are
-   coded (6 Dec 2026) but untested on a phone: King must apply migrations 11 + 12 and do the one-time setup in
-   `App/README.md` ("Push alerts: one-time setup": Expo account, `eas init`, Firebase + `App/google-services.json`,
-   FCM V1 key on EAS, development build). Then: Expo receipts polling, a white notification icon.
+   live since 20 Dec 2026: one-time setup of `App/README.md` done (Expo project `@myfirstjob/my-first-job`, Firebase,
+   FCM V1 key on EAS, first development build on King's phone); a test alert sent through `push.send_push` arrived.
+   King now starts the app with `npm run start:dev`, not Expo Go. Notification icon
+   (`App/assets/notification-icon.png`), uncut splash logo (`splash-logo.png`, `imageWidth` 180, not more) and smaller
+   adaptive icon made 20 Dec 2026 and built; King confirmed the splash on his phone. Themed one-colour icon
+   (`monochrome-icon.png`, `adaptiveIcon.monochromeImage`) in the next build, King confirmed it on
+   his home screen the same day. Still to do: Expo receipts polling.
 2. The unknown career pages and the PSUs not added yet (see Known problems).
 3. Android app (React Native / Expo), Google Play release (developer account, closed testing,
-   privacy policy, DPDP compliance, in-app account deletion (built and applied 6 Dec 2026; still needed: a web page or email for deletion requests)), AI application drafts (Claude API),
+   privacy policy, DPDP compliance, in-app account deletion (built and applied 6 Dec 2026; web page for deletion requests: `docs/delete-account.html`, to be published)), AI application drafts (Claude API),
    Google Forms community feed, Play Billing subscription.
 4. Design screens and the final logo already exist in Canva (design id DAHbwdibrCs) and a design canvas.
 
 ## Conventions
 * Python 3.12 on GitHub, 3.13 on King's PC. Libraries: requests, supabase, python-dotenv. Only on King's PC, in
-  `downloads/python_packages`: pypdf, truststore, resvg_py (SVG logos, optional).
+  `downloads/python_packages`: pypdf, truststore, resvg_py (SVG logos, optional), Pillow (only for making App images by hand; no project code uses it).
 * Retry 429 politely; page delay 1 second; never hammer a site.
 * Commit messages end with the Co-Authored-By line used in this repo.
