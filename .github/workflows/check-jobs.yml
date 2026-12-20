@@ -52,3 +52,5 @@ jobs:
           # These refuse GitHub servers: Supabase checks Workday (Edge Function workday-checker), the PC the PSUs.
           # This run still sends the alert emails + push for every waiting new job, whoever found it.
           SKIP_ATS: "workday,psu"
+          # These sites refuse GitHub's servers too; King's PC checks them (ALSO_COMPANIES in run_workday.bat).
+          SKIP_COMPANIES: "Merck KGaA,Tata AIG"
