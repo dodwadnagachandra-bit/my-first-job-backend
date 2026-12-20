@@ -5,6 +5,7 @@ from watcher.checker import run_all
 from watcher.config import (load_ats_filters, load_email_settings, load_push_settings, load_settings,
                             load_workday_backup_minutes)
 from watcher.email_alerts import queue_emails, send_due_emails
+from watcher.log_privacy import setup_logging
 from watcher.push import send_push
 from watcher.repository import create_repository
 
@@ -15,7 +16,17 @@ def main():
     # Redirected to a file, Windows Python writes cp1252 and crashes on letters like "ā".
     sys.stdout.reconfigure(encoding="utf-8")
     sys.stderr.reconfigure(encoding="utf-8")
-    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+    setup_logging()  # no user ids, phone tokens or addresses in the logs (public on GitHub)
+    try:
+        run()
+    except Exception:
+        # Python itself would print the error uncleaned; the log hides user data in it. Exit code 1 as before.
+        log.exception("The run stopped because of an error")
+        sys.exit(1)
+
+
+def run():
+    """One full check: all companies, then the alerts."""
     url, key, max_age_days = load_settings()
     repo = create_repository(url, key)
     # The alert queue (migration step 14) lets this run also alert jobs the Supabase Edge checker found.
