@@ -1,0 +1,148 @@
+/* Look of the My First Job pages: white, near-black text and orange lines, as in the app (App/src/theme.ts).
+   No outside fonts or files. Links use the darker orange, because #F85706 is too light for text on white. */
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: #ffffff;
+  color: #222222;
+  font: 1rem/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  overflow-wrap: break-word;
+}
+
+header,
+main,
+footer {
+  max-width: 44rem;
+  margin: 0 auto;
+  padding: 0 1.25rem;
+}
+
+header {
+  padding-top: 1rem;
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.75rem;
+  color: #222222;
+  font-size: 1.1rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+h1 {
+  margin: 1rem 0;
+  padding-bottom: 0.75rem;
+  border-bottom: 4px solid #f85706;
+  font-size: 1.8rem;
+  line-height: 1.25;
+}
+
+h2 {
+  margin: 2rem 0 0.5rem;
+  font-size: 1.25rem;
+  line-height: 1.3;
+}
+
+a {
+  color: #b93c00;
+}
+
+a:focus-visible {
+  outline: 3px solid #222222;
+  outline-offset: 2px;
+}
+
+ul,
+ol {
+  padding-left: 1.4rem;
+}
+
+li {
+  margin: 0.4rem 0;
+}
+
+/* Blanks that must be filled in before the page goes online (code/check_legal_pages.py lists them). */
+mark {
+  padding: 0.1rem 0.3rem;
+  border: 2px dashed #b42318;
+  background: #fff176;
+  color: #222222;
+  font-weight: 700;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+th,
+td {
+  padding: 0.6rem;
+  border: 1px solid #d6d6d1;
+  text-align: left;
+  vertical-align: top;
+}
+
+thead th {
+  background: #fff1e8;
+}
+
+tbody th {
+  font-weight: 600;
+}
+
+/* The steps on the delete-account page. */
+.steps {
+  margin: 1.25rem 0;
+  padding: 0.25rem 1.25rem 0.5rem;
+  border-left: 6px solid #f85706;
+  border-radius: 12px;
+  background: #fff1e8;
+}
+
+.steps h2 {
+  margin-top: 1rem;
+}
+
+.cards {
+  padding: 0;
+  list-style: none;
+}
+
+.cards li {
+  margin: 0.75rem 0;
+  padding: 1rem 1.25rem;
+  border: 1px solid #d6d6d1;
+  border-left: 6px solid #f85706;
+  border-radius: 12px;
+}
+
+.cards a {
+  display: block;
+  font-size: 1.1rem;
+  font-weight: 700;
+}
+
+footer {
+  margin-top: 2.5rem;
+  padding-bottom: 2rem;
+}
+
+footer nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.25rem;
+  border-top: 1px solid #d6d6d1;
+  padding-top: 0.5rem;
+}
+
+footer a {
+  padding: 0.6rem 0;
+}
