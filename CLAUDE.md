@@ -80,6 +80,12 @@ Keep it tidy: no walkthrough or one-time debug files. Paths below without a fold
   "N Locations" job whose page was not read) is never stored or notified, only keeps a stored one open.
 * `watcher/checker.py`: `run_all` loops active companies; `ONLY_ATS` / `SKIP_ATS` env vars choose systems;
   leaves out Workday companies the Supabase checker checked within `WORKDAY_BACKUP_MINUTES` (default 45, 0 = off).
+  By company name (exact, any case, commas between; an unknown name = one log line): `ALSO_COMPANIES` = checked besides
+  ONLY_ATS, first in the run; `SKIP_COMPANIES` = left out. Catch-up after an outage (not Workday/PSU): when the last good
+  check is over half a day ago, the 2-day window reaches back to 1.5 days before it (max 14 days); jobs found late that
+  way stay open 2 days after their alert (else the next check would close them for their age). Keep the margin below
+  MAX_AGE_DAYS: that is what stops old jobs from being announced again. A company switched back on after a long pause
+  announces up to 14 days of jobs; to avoid that, set its `last_checked_at` to NULL first (= a first check, no alerts).
 * `watcher/repository.py`: Supabase access. `watcher/config.py`: reads `.env`.
 * Alert queue (`jobs.notified_at`, migration 14): every checker stores a job to announce with `notified_at` NULL;
   first-check jobs and closed notices are stored as already announced (column default now()). Each Python run (GitHub
@@ -209,7 +215,7 @@ Sign-in tested on King's phone 6 Dec 2026),
   (PC only; without it SVGs are skipped). Tested on PGlite in `supabase/functions/tests/company_logos_sql_test.ts`.
   NEW COMPANY: give it a `website` in its insert (or `update companies set website = ...`), then run
   `python fetch_logos.py` from `code` (only companies without a logo are fetched).
-* Tests: from the `code` folder, `python -m unittest discover -s tests` (about 400 tests, all offline; the real-SVG ones skip without resvg_py). Run before every commit.
+* Tests: from the `code` folder, `python -m unittest discover -s tests` (about 416 tests, all offline; the real-SVG ones skip without resvg_py). Run before every commit.
   `tests/fixtures/workday_cases.json` = Workday cases shared by the Python reader (`tests/test_workday_port.py`) and the
   Edge Function port (`supabase/functions/tests/workday_checker_test.ts`): change both readers together.
   Edge Function tests (Deno 2 is in `downloads/deno`, its cache in `downloads/deno_cache`), from the top folder in
@@ -298,7 +304,8 @@ Sign-in tested on King's phone 6 Dec 2026),
   Gmail allows about 500 emails/day, so the cap of 90 stays. Steps for King: `TODO.md` "Gmail sender (stopgap)".
 * Push alerts: on by default for every run (GitHub and PC); `PUSH_ALERTS=off` disables; optional repo secret / `.env`
   `EXPO_ACCESS_TOKEN` (only with Expo "enhanced push security").
-* King's PC: `run_workday.bat` (ONLY_ATS=workday,psu) every 30 min via Windows Task Scheduler (35 Workday
+* King's PC: `run_workday.bat` (ONLY_ATS=workday,psu + ALSO_COMPANIES=Merck KGaA, Tata AIG, RTX: these refuse GitHub's
+  servers; GitHub skips the first two with SKIP_COMPANIES and also tries RTX, which it can read sometimes) every 30 min via Windows Task Scheduler (35 Workday
   companies took ~18 min; the 15 Workday companies of step 13 add about 3-6 min, so ~21-24 min of the 30;
   add no more Workday companies without measuring a run in `workday_log.txt`; battery power allowed since 4 Dec 2026, and re-creating the task with the command below resets that), started HIDDEN through `run_workday_hidden.vbs` (a visible window got closed and killed runs):
   `schtasks /Create /F /SC MINUTE /MO 30 /TN "MyFirstJob Workday" /TR "wscript.exe \"N:\My_project\My_First_Job\run_workday_hidden.vbs\""`.
@@ -349,6 +356,10 @@ every 15 min) starts it through workflow_dispatch with a fine-grained token `cro
 * 71 of 100 career pages in `data/probe_results.csv` (on GitHub) are "unknown" (JavaScript-built, own portals or
   blocked 403: Infosys, TCS, Cognizant, Wipro, HCLTech, Google, Microsoft, BMW...). Big IT firms hire in
   drives, so watch their fresher/off-campus announcement pages with the `webpage` reader.
+* AMD, PepsiCo, S&P Global (`jibe`): iCIMS, their provider, has been down since 17 Dec 2026 ~21:40 IST (from GitHub and the
+  PC; the reader is fine). They catch up by themselves once it is back, if that is within about 13 days.
+* Merck KGaA and Tata AIG are checked only while the PC is on. An outage that looks like an empty list (not an error) at a
+  company without open jobs counts as a good check, so nothing is caught up.
 * Renesas shows a placeholder city "Dummy" on some jobs (their data).
 * Not covered yet (after step 13): TCS and Infosys block us (403). No reader for Flipkart and Ola (TurboHire),
   L&T (PeopleStrong), IBM, Goldman Sachs, Walmart, Wells Fargo (own sites); Atlassian's iCIMS list has no location;
