@@ -56,6 +56,15 @@ class SupabaseRepository:
         return {row["external_id"] for row in self._all_rows(
             lambda: self.client.table("jobs").select("external_id").eq("company_id", company_id).eq("is_open", True))}
 
+    def get_open_jobs(self, company_id):
+        """The company's open jobs: external_id -> {posted_at, alert_queued_at} (alert_queued_at = when its alert
+        started waiting; None for jobs of a first check, and for all jobs without the alert queue)."""
+        columns = "external_id,posted_at" + (",alert_queued_at" if self.alert_claims else "")
+        rows = self._all_rows(lambda: self.client.table("jobs").select(columns).eq("company_id", company_id)
+                              .eq("is_open", True).order("external_id"))
+        return {row["external_id"]: {"posted_at": row["posted_at"], "alert_queued_at": row.get("alert_queued_at")}
+                for row in rows}
+
     def get_notices(self, company_id):
         """Every stored notice of a government company, also closed ones: external_id -> row."""
         return {row["external_id"]: row for row in self._all_rows(

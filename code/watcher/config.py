@@ -139,6 +139,15 @@ def load_ats_filters():
     return _names("ONLY_ATS"), _names("SKIP_ATS")
 
 
+def load_company_filters():
+    """ALSO_COMPANIES: companies checked in addition to the systems in ONLY_ATS (for sites that refuse GitHub's
+    servers but not the PC). SKIP_COMPANIES: companies this run leaves out. Both: the exact names from the companies
+    table, any case, separated by commas; empty = no change. Returns two lists of names as written."""
+    def names(variable):
+        return list(dict.fromkeys(name.strip() for name in os.environ.get(variable, "").split(",") if name.strip()))
+    return names("ALSO_COMPANIES"), names("SKIP_COMPANIES")
+
+
 DEFAULT_WORKDAY_BACKUP_MINUTES = 45
 
 
