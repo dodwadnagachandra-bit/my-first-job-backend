@@ -9,8 +9,8 @@
 #    reports back: sent (jobs leave the queue), failed (they wait for the user's next turn, so a refused address is
 #    not retried every run) or skipped (out of time: they go back at once).
 # Queue, cooldown and cap live in the database: database/migration_step18_user_emails.sql.
-# Never raises into the run. Email addresses are never logged (GitHub logs are public): users are named by the
-# first 8 characters of their id.
+# Never raises into the run. Email addresses and user ids are never logged (GitHub logs are public): users are called
+# "user 1", "user 2"... in the order of the run's emails, so the number means nothing in another run.
 import logging
 import time
 
@@ -25,11 +25,6 @@ MAX_EMAILS_PER_RUN = 30  # emails one run takes at most (the rest wait for the n
 SEND_GAP_SECONDS = 0.6  # Resend's default limit is 2 requests per second
 SEND_TIME_BUDGET_SECONDS = 180  # no new email after this; the rest go back to the queue (a run must end)
 MIGRATION_HINT = "Is database/migration_step18_user_emails.sql applied?"
-
-
-def user_label(user_id):
-    """How the logs name a user: never the address, only the start of the id."""
-    return f"user {str(user_id or '?')[:8]}"
 
 
 def queue_items(alerts, watchers, keywords_by_user):
@@ -103,7 +98,7 @@ def _send_batches(batches, repo, settings, post, sleep, clock, smtp_session):
     result = {"emails": len(batches), "sent": 0, "failed": 0, "skipped": 0}
     start = clock()
     for index, batch in enumerate(batches):
-        label = user_label(batch.get("user_id"))
+        label = f"user {index + 1}"  # one email per user per run; never the address or any part of the id
         try:
             outcome = _send_one(batch, settings, post, sleep, clock, start, index, label, smtp_session)
         except Exception as error:  # last safety net: the other users still get theirs
