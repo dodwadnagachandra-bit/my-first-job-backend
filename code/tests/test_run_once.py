@@ -95,6 +95,14 @@ class AlertEmailTests(unittest.TestCase):
 
     jobs = [("Company A", Job(external_id="1", title="Engineer", location="Pune", url="https://x.test/1"))]
 
+    def test_named_companies_reach_the_run_and_the_log(self):
+        with patch.object(run_once, "load_company_filters", return_value=(["RTX", "Tata AIG"], ["Merck KGaA"])):
+            _, text = self._run([])
+        self.assertEqual(self.run_all.call_args.kwargs["also_companies"], ["RTX", "Tata AIG"])
+        self.assertEqual(self.run_all.call_args.kwargs["skip_companies"], ["Merck KGaA"])
+        self.assertIn("And also these companies: RTX, Tata AIG", text)
+        self.assertIn("Skipping these companies: Merck KGaA", text)
+
     def test_new_jobs_are_queued_then_due_emails_sent(self):
         send, text = self._run(self.jobs, queued=2, sent={"emails": 2, "sent": 2, "failed": 0, "skipped": 0})
         self.queue.assert_called_once_with([("c0", "Company A", self.jobs[0][1])], self.repo, self.settings)

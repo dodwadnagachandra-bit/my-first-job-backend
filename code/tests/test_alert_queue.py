@@ -46,6 +46,20 @@ class SaveWithQueueTests(unittest.TestCase):
         self.assertTrue(all("notified_at" not in row for row in upserts[0]))
 
 
+class OpenJobsTests(unittest.TestCase):
+    def test_open_jobs_come_with_their_dates(self):
+        for claims, columns in ((True, "external_id,posted_at,alert_queued_at"), (False, "external_id,posted_at")):
+            client = MagicMock()
+            query = client.table.return_value.select.return_value.eq.return_value.eq.return_value.order.return_value
+            query.range.return_value.execute.return_value = SimpleNamespace(
+                data=[dict({"external_id": "1", "posted_at": None}, **({"alert_queued_at": "q"} if claims else {}))])
+            repo = SupabaseRepository(client)
+            repo.alert_claims = claims
+            self.assertEqual(repo.get_open_jobs("c"),
+                             {"1": {"posted_at": None, "alert_queued_at": "q" if claims else None}})
+            client.table.return_value.select.assert_called_once_with(columns)
+
+
 class ClaimTests(unittest.TestCase):
     def test_claimed_rows_become_company_id_name_and_job(self):
         client = MagicMock()
