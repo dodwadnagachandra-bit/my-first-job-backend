@@ -140,7 +140,7 @@ class SendTests(unittest.TestCase):
         post = FakePost(FakeResponse(200))
         with self.assertLogs("watcher", level="INFO"):
             notifier.send_email("a@x.test", self.new_jobs, SETTINGS, post=post, sleep=self.sleeps.append,
-                                idempotency_key="alert-email-b1", label="user 1234abcd")
+                                idempotency_key="alert-email-b1", label="user 7")
         self.assertEqual(post.calls[0][1]["headers"]["Idempotency-Key"], "alert-email-b1")
 
     def test_missing_address_is_a_failure_without_a_request(self):
@@ -157,11 +157,11 @@ class SendTests(unittest.TestCase):
         post = FakePost(FakeResponse(403, refusal))
         with self.assertLogs("watcher", level="ERROR") as logs:
             self.assertIs(notifier.send_email("friend@x.test", self.new_jobs, SETTINGS, post=post,
-                                              sleep=self.sleeps.append, label="user 1234abcd"), False)
+                                              sleep=self.sleeps.append, label="user 7"), False)
         self.assertEqual(len(post.calls), 1)
         self.assertEqual(self.sleeps, [])
         text = "\n".join(logs.output)
-        self.assertIn("user 1234abcd", text)
+        self.assertIn("user 7", text)
         self.assertIn("HTTP 403", text)
         self.assertNotIn("gmail.com", text)
         self.assertNotIn("friend@x.test", text)

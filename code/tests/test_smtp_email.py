@@ -147,7 +147,7 @@ class SmtpSendTests(unittest.TestCase):
 
     def send(self, session, to="friend@x.test", key="alert-email-b1", settings=SMTP_SETTINGS):
         return notifier.send_email(to, self.new_jobs, settings, post=FakePost(), sleep=self.sleeps.append,
-                                   idempotency_key=key, label="user 1234abcd", smtp_session=session)
+                                   idempotency_key=key, label="user 7", smtp_session=session)
 
     def test_ssl_on_465_sends_the_same_email_as_resend(self):
         world = FakeSmtpWorld()
@@ -231,7 +231,7 @@ class SmtpSendTests(unittest.TestCase):
             self.assertIs(self.send(session), False)
         self.assertEqual(len(world.sent()), 1)
         self.assertEqual(self.sleeps, [])
-        self.assertIn("user 1234abcd", logs.output[-1])
+        self.assertIn("user 7", logs.output[-1])
         assert_nothing_secret(self, logs.output, "friend")
         self.assertFalse(session.stopped)
         with self.assertLogs("watcher", "INFO"):

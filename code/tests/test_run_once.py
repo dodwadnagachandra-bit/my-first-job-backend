@@ -1,9 +1,11 @@
 # Tests for run_once.py, with the settings, database and company checks all faked.
 import io
+import logging
 import unittest
 from unittest.mock import patch
 
 import run_once
+from watcher.log_privacy import PrivateFormatter
 from watcher.models import Job
 
 
@@ -141,6 +143,39 @@ class AlertEmailTests(unittest.TestCase):
         _, text = self._run([], skipped=0, skipped_psu=13)
         self.assertIn("Left out 13 government (PSU) companies the Supabase checker checked in the last 45 min", text)
         self.assertNotIn("Workday companies", text)
+
+
+class CrashTests(unittest.TestCase):
+    def _main(self, error):
+        """Runs main() with a run that raises `error`; returns what was raised and what was written to the log."""
+        out = io.StringIO()
+        handler = logging.StreamHandler(out)
+        handler.setFormatter(PrivateFormatter("%(levelname)s %(message)s"))
+        logger = logging.getLogger("watcher")
+        logger.addHandler(handler)
+        self.addCleanup(logger.removeHandler, handler)
+        with patch.object(run_once, "setup_logging"), patch.object(run_once, "run", side_effect=error), \
+                patch("sys.stdout", io.TextIOWrapper(io.BytesIO())), \
+                patch("sys.stderr", io.TextIOWrapper(io.BytesIO())):
+            with self.assertRaises(BaseException) as caught:
+                run_once.main()
+        return caught.exception, out.getvalue()
+
+    def test_a_crash_is_logged_without_user_data_and_exits_with_1(self):
+        user_id = "11111111-aaaa-4aaa-8aaa-111111111111"
+        raised, text = self._main(RuntimeError(f"no row for {user_id}, one@mail.test"))
+        self.assertIsInstance(raised, SystemExit)
+        self.assertEqual(raised.code, 1)
+        self.assertIn("Traceback", text)
+        self.assertIn("RuntimeError: no row for <id>, <email>", text)
+        self.assertNotIn(user_id, text)
+
+    def test_stopping_the_program_is_not_swallowed(self):
+        for error in (KeyboardInterrupt(), SystemExit(3)):
+            with self.subTest(type(error).__name__):
+                raised, text = self._main(error)
+                self.assertIs(raised, error)
+                self.assertEqual(text, "")
 
 
 class AlertQueueTests(unittest.TestCase):

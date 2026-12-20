@@ -123,10 +123,10 @@ class SendTests(unittest.TestCase):
                          ["alert-email-b1", "alert-email-b2"])
         self.assertEqual(self.sleeps, [email_alerts.SEND_GAP_SECONDS])  # polite gap between emails only
         text = "\n".join(logs.output)
-        self.assertIn("user 11111111", text)
-        self.assertIn("user 22222222", text)
-        for address in ("one@x.test", "two@x.test", "owner@gmail.com"):
-            self.assertNotIn(address, text)  # GitHub logs are public
+        self.assertIn("sent to user 1 ", text)
+        self.assertIn("for user 2 NOT sent", text)
+        for private in ("one@x.test", "two@x.test", "owner@gmail.com", U1[:8], U2[:8]):
+            self.assertNotIn(private, text)  # GitHub logs are public
 
     def test_nothing_due(self):
         repo = FakeEmailRepo()
