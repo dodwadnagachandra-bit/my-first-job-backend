@@ -2,8 +2,8 @@ import logging
 import sys
 
 from watcher.checker import run_all
-from watcher.config import (load_ats_filters, load_email_settings, load_push_settings, load_settings,
-                            load_workday_backup_minutes)
+from watcher.config import (load_ats_filters, load_company_filters, load_email_settings, load_push_settings,
+                            load_settings, load_workday_backup_minutes)
 from watcher.email_alerts import queue_emails, send_due_emails
 from watcher.log_privacy import setup_logging
 from watcher.push import send_push
@@ -32,14 +32,19 @@ def run():
     # The alert queue (migration step 14) lets this run also alert jobs the Supabase Edge checker found.
     claims = repo.check_alert_claims()
     only_ats, skip_ats = load_ats_filters()
+    also_companies, skip_companies = load_company_filters()
     backup_minutes = load_workday_backup_minutes()
     summary = run_all(repo, max_age_days=max_age_days, only_ats=only_ats, skip_ats=skip_ats,
-                      backup_minutes=backup_minutes)
+                      backup_minutes=backup_minutes, also_companies=also_companies, skip_companies=skip_companies)
     print(f"Looking at jobs posted in the last {max_age_days} days")
     if only_ats:
         print(f"Only these systems: {', '.join(sorted(only_ats))}")
+    if also_companies:
+        print(f"And also these companies: {', '.join(also_companies)}")
     if skip_ats:
         print(f"Skipping these systems: {', '.join(sorted(skip_ats))}")
+    if skip_companies:
+        print(f"Skipping these companies: {', '.join(skip_companies)}")
     if summary.get("skipped_recent"):
         print(f"Left out {summary['skipped_recent']} Workday companies the Supabase checker checked "
               f"in the last {backup_minutes} min")
