@@ -78,7 +78,7 @@ Axiscades,Aerospace engineering,,https://www.axiscades.com,,no feed,,,careers pa
 Aequs,Aerospace,webpage,https://www.aequs.com/careers/,heading:More Details$,added (step 22),1,GitHub,step 22: its own WordPress job list (WP Job Openings) read with the webpage 'heading:' option; 0.8 s; only the jobs Aequs also puts on its own site (its Darwinbox portal is blocked to scripts)
 Sasmos HET,Aerospace,,https://sasmos.com/join-our-team/open-positions/,,no feed,,,WordPress page without job links; no hiring system
 Mistral Solutions,Aerospace & defence,,https://mistralsolutions.com/career/careers-job-listings/,,no feed,,,"jobs are .docx files plus a Google Form; links not stable job links, so not the webpage reader"
-Airbus,Aerospace,workday,ag/wd3/Airbus,India,workday - later,290,,"1 Workday request: 290 results for 'India', mostly Bangalore; good candidate once there is Workday capacity"
+Airbus,Aerospace,workday,ag/wd3/Airbus,India,added (step 23),270,Supabase Edge (PC backup),"step 23: check_feed.py from the PC: 270 India jobs (198 Bangalore Area), 10 in last 2 days; 15 list pages + 1 'N Locations' job page, about 49 s per check (2 runs: 49.7 s, 48.8 s); step 21: 1 Workday request, 290 results for 'India'"
 Curtiss-Wright,Aerospace & defence,workday,curtisswright/wd1/CW_External_Career_Site,India,workday - later,17,,1 Workday request: 17 results for 'India' (Pune)
 Woodward,Aerospace,workday,woodward/wd5/woodward,India,workday - later,,,careers page links Workday; not read (Workday answered 429 to one guess request; not pressed)
 Leonardo,Aerospace & defence,workday,leonardocompany/wd3/LeonardoCareerSite,India,not India,13,,"Workday; 13 results for 'India', all in Italy"
