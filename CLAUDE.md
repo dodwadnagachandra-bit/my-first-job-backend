@@ -71,7 +71,8 @@ and `metro.config.js`. Tests: `npm test`, `npx tsc --noEmit` inside `App`).
 Keep it tidy: no walkthrough or one-time debug files. Paths below without a folder are inside `code/`.
 * `watcher/fetchers.py`: one reader per hiring system (FETCHERS dict): greenhouse, lever, ashby, workday,
   eightfold, smartrecruiters, oraclecloud, icims, successfactors, amazon, google, phenom, jibe, zoho,
-  talentbrew, ripplehire, psu, webpage. Each returns `Job` objects (models.py).
+  talentbrew, ripplehire, keka, workable, psu, webpage. Each returns `Job` objects (models.py). keka and workable
+  (step 22): ONE request each to the public job list; webpage has the opt-in `heading:` title option (Slug formats).
 * `watcher/psu*.py` + `pdf_text.py`: PSU recruitment notices. Opens the new notices (PDF or page), saves the PDFs in
   `downloads/psu`, reads last date, posts, qualification and age limit by fixed rules (no AI) into `jobs.details` and
   `jobs.last_date`. Closed notices are stored but not notified. PSUs run after Workday, 5 minutes in total per run.
@@ -215,12 +216,31 @@ Sign-in tested on King's phone 6 Dec 2026),
   (PC only; without it SVGs are skipped). Tested on PGlite in `supabase/functions/tests/company_logos_sql_test.ts`.
   NEW COMPANY: give it a `website` in its insert (or `update companies set website = ...`), then run
   `python fetch_logos.py` from `code` (only companies without a logo are fetched).
-* Tests: from the `code` folder, `python -m unittest discover -s tests` (about 416 tests, all offline; the real-SVG ones skip without resvg_py). Run before every commit.
+  `migration_step21_aerospace.sql` (4 aerospace/space/drone companies, all GitHub readers, no Workday/PSU, each with
+  its `website`: The ePlane Company (zoho, Chennai), Airbound (ashby, drone delivery, Bengaluru), Vecros (zoho,
+  drones), SES (successfactors `India`, satellites, Chennai); the three startups have no filter (all their jobs are in
+  India); tested with `check_feed.py` 22 Dec 2026, about 12 s reader time in total, so well under half a minute per
+  GitHub run; run AFTER migration 20; safe twice; an existing row only gets an empty website filled). APPLIED
+  22 Dec 2026, the 4 logos saved the same day. Every company tried (106 rows: added, no reader, blocked, no feed,
+  unreachable, workday - later, not India, already tracked, no open jobs, with reasons; the step-22 re-tests are
+  marked there too) is in `data/step21_candidates.csv`. Tested on PGlite in
+  `supabase/functions/tests/aerospace_sql_test.ts`.
+  `migration_step22_more_readers.sql` (reader names `keka` and `workable` added to the allowed list the way
+  migration 7 did it, + 8 companies, all GitHub, no filter (Indian companies, all jobs in India; many Keka jobs have
+  no location), each with its `website`: VyomIC (webpage `heading:^Apply Now$`, 19 jobs), Aequs (webpage
+  `heading:More Details$`, its own WordPress list, 1 job), SatSure (keka, 16), Sarla Aviation (keka, 4), Astrome
+  (workable account 570068, 9), and from step 19's Keka list CropIn (keka `cropinhrms.keka.com`, 0 open jobs, the
+  list works), Exponent Energy (keka, 1), Teachmint (keka, 49); tested with `check_feed.py` 22 Dec 2026, about 1 s
+  each, so about 10 s per GitHub run in total; run AFTER migration 20; safe twice). NOT APPLIED yet: after applying,
+  run `python fetch_logos.py` from `code`. Step-19 re-tests (Keka added; Darwinbox blocked; other systems not
+  re-tested) are in `data/step22_candidates.csv`. Tested on PGlite in
+  `supabase/functions/tests/more_readers_sql_test.ts`.
+* Tests: from the `code` folder, `python -m unittest discover -s tests` (about 428 tests, all offline; the real-SVG ones skip without resvg_py). Run before every commit.
   `tests/fixtures/workday_cases.json` = Workday cases shared by the Python reader (`tests/test_workday_port.py`) and the
   Edge Function port (`supabase/functions/tests/workday_checker_test.ts`): change both readers together.
   Edge Function tests (Deno 2 is in `downloads/deno`, its cache in `downloads/deno_cache`), from the top folder in
   PowerShell: `$env:DENO_DIR="downloads\deno_cache"; downloads\deno\deno.exe test --allow-read --allow-env supabase\functions\tests`
-  (about 116 tests, offline; also `deno.exe check supabase\functions\workday-checker\index.ts` and `deno.exe lint supabase\functions`).
+  (about 127 tests, offline; also `deno.exe check supabase\functions\workday-checker\index.ts` and `deno.exe lint supabase\functions`).
   `migration_sql_test.ts` runs migration 14 on PGlite (Postgres in WebAssembly, npm package cached in
   `downloads/deno_cache`) with stand-ins for Vault and the roles: alert queue and company-picking rules.
   `migration16_sql_test.ts` (pass functions on PGlite, helper `pg_test_db.ts`) and `workday_pass_test.ts` (passes
@@ -329,13 +349,19 @@ Tables `companies` (ats_type, ats_slug, careers_url, fetch_filter, active, last_
 * amazon `IND` | google `India` (newest 3 pages, ~60 jobs)
 * phenom `host/country/lang` | jibe, zoho, talentbrew: site host | ripplehire `host/token` (from its careers page)
 * psu = full URL of the notice page (filter = optional extra regex)
-* icims portal host | webpage = full URL (filter = regex on link text)
+* icims portal host | webpage = full URL (filter = regex on link text; `heading:<regex>` = same, but the title is
+  the nearest heading before/inside the link, used once, else made from the link address: for "Apply Now" pages)
+* keka = Keka host, e.g. `satsure.keka.com` (filter = location, `India` also accepts Indian cities; jobs without a
+  location are kept only without a filter) | workable = account name or the number in `whr_embed(<number>)`
 * fetch_filter is usually `India`. Only jobs posted in the last 2 days (MAX_AGE_DAYS) are kept;
   jobs without a date are kept.
 
-## Status (11 Dec 2026)
-222 companies in the database, all active (step 19 applied 11 Dec 2026): 50 Workday (Supabase Edge checker, PC as
-backup), 15 PSU (PC), 157 others (GitHub; 70 of them in other sectors from step 19). GitHub has all backend code of 7 Dec 2026 (push, keywords, factory towns,
+## Status (22 Dec 2026)
+226 companies in the database, all active (step 21 applied 22 Dec 2026): 50 Workday (Supabase Edge checker, PC as
+backup), 15 PSU (PC), 161 others (GitHub; 70 of them in other sectors from step 19, 4 aerospace from step 21).
+Step 22 (written 22 Dec 2026, not applied yet) adds 8 on GitHub: then 234 companies, 169 on GitHub. Upload
+`code/watcher/fetchers.py` to GitHub BEFORE applying it: the old code logs "Unsupported ATS type" for keka/workable
+and reads 0 jobs for the two `heading:` webpage rows (their filter means nothing to it). GitHub has all backend code of 7 Dec 2026 (push, keywords, factory towns,
 migrations 8-15, alert queue, Edge checker; uploaded 7 Dec night, every file checked against the PC). The App folder is not on GitHub.
 To upload: copy the changed files (never `.env`) into `downloads/my-first-job-backend` (a clone), then commit and
 push with GitHub Desktop. Or Claude uploads them itself through Claude in Chrome (Brave, extension installed 5 Dec 2026):
@@ -384,8 +410,10 @@ every 15 min) starts it through workflow_dispatch with a fine-grained token `cro
   If loading the roles fails, the section shows only the error with Retry (not a companies-only list).
 * Greenhouse gives `updated_at`, not the posting date, so its "last 2 days" includes edited old jobs.
 * Sectors (step 19): most Indian companies (pharma, chemicals, FMCG, banks/NBFCs/insurers, agritech, edtech, EV
-  startups) use Darwinbox, PeopleStrong, Keka or TurboHire, which have no reader: Glenmark, Aurobindo, Tata Chemicals,
-  Thermax, Britannia, JSW, Tata Capital, RBL, AU SFB, upGrad, Unacademy, Ninjacart, CropIn, PharmEasy... Many others
+  startups) use Darwinbox, PeopleStrong, Keka or TurboHire: Glenmark, Aurobindo, Tata Chemicals, Thermax, Britannia,
+  JSW, Tata Capital, RBL, AU SFB, upGrad, Unacademy, Ninjacart, PharmEasy... (Keka has a reader since step 22: CropIn,
+  Exponent Energy, Teachmint added; Darwinbox's job API answers 403 to every script (Cloudflare), so its 16 companies
+  stay out; PeopleStrong, TurboHire, Avature, TalentRecruit not looked at yet). Many others
   (Dr. Reddy's, Cipla India, Zydus, Biocon, Marico, Dabur, ITC, TVS, Bajaj Auto, Maruti, ICICI/HDFC, DeHaat) have no
   feed found. Edtech and agritech are therefore thin (Pearson, Coursera; Syngenta, Corteva, UPL, Bunge, LDC, CNH,
   Godrej). Good Workday ones wait as "workday - later" (J&J, BMS, Amgen, Stryker, Baxter, BD, Siemens Healthineers,
@@ -394,6 +422,17 @@ every 15 min) starts it through workflow_dispatch with a fine-grained token `cro
   Group was left out because most of its recent jobs were outside India.
   TalentBrew sites Sanofi, Parexel, L'Oreal, Cargill, Moody's read 0 jobs (other page layout). 222 companies make
   the "My roles/companies" request URL longer when a user picks very many companies (414 risk above).
+* Aerospace (step 21): most Indian space/drone startups have no hiring system at all (email, Google Form or their own
+  JavaScript list: Dhruva Space, Manastu, GalaxEye, PierSight, Inspecity, Garuda, Skylark, ...) or use one without a
+  reader, each only once or twice. Step 22 added the keka (SatSure, Sarla Aviation) and workable (Astrome) readers and
+  the webpage `heading:` option (VyomIC, whose links all say "Apply Now"; Aequs' own WordPress list, only the jobs it
+  also posts there). Still out: Darwinbox (Pixxel; API blocked), Kula (Digantara) and Breezy (Embraer) answer 403 to
+  scripts; Webbtree (ideaForge), Naukri (Cyient), TCS Chroma (Tata Advanced Systems), Taleo (Textron) have no reader.
+  A `heading:` page gives no location and no date (the job id is the link address); if the site changes its layout
+  the reader may read 0 jobs or wrong titles (check its log line). Workday later: Airbus
+  (~290 India results), Curtiss-Wright, Woodward. Lockheed Martin (Eightfold) and Leonardo have no India jobs. Some
+  sites answer 403/time out to scripts, also with browser headers (Safran and Zen show a bot check; Moog, Parker,
+  Viasat, Data Patterns, Ananth 403; Paras, Centum, MTAR and others time out).
 
 ## Next steps
 1. Alerts: email via Resend is live since 6 Dec 2026 (one address, King's). Push (Expo + FCM) and "My roles" are
