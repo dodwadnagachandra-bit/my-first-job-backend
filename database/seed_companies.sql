@@ -28,4 +28,5 @@ on conflict (ats_type, ats_slug) do nothing;
 -- 8 more read by the new keka / workable readers and the webpage 'heading:' option (VyomIC, Aequs, SatSure,
 -- Sarla Aviation, Astrome, CropIn, Exponent Energy, Teachmint) are in migration_step22_more_readers.sql, which
 -- also adds the reader names keka and workable.
+-- Airbus (Workday, Supabase Edge checker, PC as backup) is in migration_step23_airbus.sql.
 -- Workday companies answer "429 Too Many Requests" to GitHub's servers, so the PC checks them.
