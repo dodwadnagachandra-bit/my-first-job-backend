@@ -7,7 +7,7 @@ from email.utils import parsedate_to_datetime
 from html import unescape
 from html.parser import HTMLParser
 from xml.etree import ElementTree
-from urllib.parse import urlencode, urljoin
+from urllib.parse import unquote, urlencode, urljoin, urlsplit
 
 import requests
 
@@ -349,37 +349,81 @@ def fetch_eightfold(slug, fetch_filter=None, cutoff=None):
     return jobs
 
 
+_HEADING_TAGS = ("h1", "h2", "h3", "h4", "h5", "h6")
+
+
 class _LinkCollector(HTMLParser):
+    """Collects (href, link text, last heading before the link, number of that heading) for every <a>."""
+
     def __init__(self):
         super().__init__()
         self.links = []
         self._href = None
         self._text = []
+        self._in_heading = False
+        self._heading_text = []
+        self._last_heading = ""
+        self._heading_number = 0
 
     def handle_starttag(self, tag, attrs):
         if tag == "a":
             self._href = dict(attrs).get("href")
             self._text = []
+        elif tag in _HEADING_TAGS:
+            self._in_heading = True
+            self._heading_text = []
 
     def handle_data(self, data):
         if self._href is not None:
             self._text.append(data)
+        if self._in_heading:
+            self._heading_text.append(data)
 
     def handle_endtag(self, tag):
         if tag == "a" and self._href is not None:
             text = " ".join("".join(self._text).split())
-            self.links.append((self._href, text))
+            self.links.append((self._href, text, self._last_heading, self._heading_number))
             self._href = None
+        elif tag in _HEADING_TAGS and self._in_heading:
+            self._in_heading = False
+            heading = " ".join("".join(self._heading_text).split())
+            if heading:
+                self._last_heading = heading
+                self._heading_number += 1
+
+
+# fetch_filter "heading:<regex>": the regex still picks the links by their text, but the job title is the nearest
+# heading before the link (for pages where every job link just says "Apply Now", e.g. VyomIC). A heading is used
+# for one job only; a job without a fresh heading gets a title made from its address. Existing filters without
+# this prefix work exactly as before.
+WEBPAGE_HEADING_OPTION = "heading:"
+
+
+def _title_from_address(address):
+    """'https://x.test/job-listings/satellite-systems-engineer-2' -> 'Satellite Systems Engineer'."""
+    path = urlsplit(address).path.rstrip("/")
+    last = path.rsplit("/", 1)[-1]
+    last = re.sub(r"\.[a-z0-9]{1,5}$", "", last, flags=re.IGNORECASE)  # .html, .pdf
+    words = [w for w in re.split(r"[-_+\s]+", unquote(last)) if w]
+    if len(words) > 1 and words[-1].isdigit():
+        words = words[:-1]  # 'engineer-2' = the second job with that name
+    return " ".join(w[:1].upper() + w[1:] for w in words)
 
 
 def fetch_webpage(url, fetch_filter=None, cutoff=None):
-    """Treat every link on a notices page as an 'opening'. fetch_filter is a regex on the link text."""
+    """Treat every link on a notices page as an 'opening'. fetch_filter is a regex on the link text.
+
+    With the prefix 'heading:' (e.g. 'heading:^Apply Now$') the title comes from the nearest heading instead.
+    """
+    use_heading = bool(fetch_filter) and fetch_filter.startswith(WEBPAGE_HEADING_OPTION)
+    regex = fetch_filter[len(WEBPAGE_HEADING_OPTION):] if use_heading else fetch_filter
     collector = _LinkCollector()
     collector.feed(_get_text(url))
-    pattern = re.compile(fetch_filter, re.IGNORECASE) if fetch_filter else None
+    pattern = re.compile(regex, re.IGNORECASE) if regex else None
     seen = set()
+    used_headings = set()
     jobs = []
-    for href, text in collector.links:
+    for href, text, heading, heading_number in collector.links:
         if not href or not text or href.startswith(("#", "javascript:", "mailto:")):
             continue
         if pattern and not pattern.search(text):
@@ -388,7 +432,14 @@ def fetch_webpage(url, fetch_filter=None, cutoff=None):
         if absolute in seen:
             continue
         seen.add(absolute)
-        jobs.append(Job(external_id=absolute, title=text, location="", url=absolute))
+        title = text
+        if use_heading:
+            if heading and heading_number not in used_headings:
+                title = heading
+                used_headings.add(heading_number)
+            else:
+                title = _title_from_address(absolute) or text
+        jobs.append(Job(external_id=absolute, title=title, location="", url=absolute))
     return jobs
 
 
@@ -481,7 +532,7 @@ def fetch_icims(slug, fetch_filter=None, cutoff=None):
         collector = _LinkCollector()
         collector.feed(_get_text(url))
         before = len(found)
-        for href, text in collector.links:
+        for href, text, _heading, _number in collector.links:
             match = re.search(r"/jobs/(\d+)/", href or "")
             if not match or not text:
                 continue
@@ -820,6 +871,74 @@ def fetch_ripplehire(slug, fetch_filter=None, cutoff=None):
     return list(jobs.values())
 
 
+def _join_places(places):
+    """[{'city': 'Bangalore', 'state': 'KA', 'country': 'India'}, ...] -> 'Bangalore, KA, India; ...' (no repeats)."""
+    texts = []
+    for parts in places:
+        words = []
+        for part in parts:
+            part = (part or "").strip()
+            if part and part not in words:
+                words.append(part)
+        text = ", ".join(words)
+        if text and text not in texts:
+            texts.append(text)
+    return "; ".join(texts)
+
+
+def fetch_keka(slug, fetch_filter=None, cutoff=None):
+    """slug = Keka host, e.g. 'satsure.keka.com' (from the company's 'Careers' link). fetch_filter = location
+    ('India' also accepts Indian cities). One request returns every open job of the default career portal;
+    a job without a location is kept only when there is no filter.
+    """
+    items = _get_json(f"https://{slug}/careers/api/jobs/default/active", headers=BROWSER_HEADERS) or []
+    jobs = []
+    for item in items:
+        location = _join_places(
+            (place.get("city") or place.get("name"), place.get("state"), place.get("countryName"))
+            for place in item.get("jobLocations") or []
+        )
+        if fetch_filter and not _place_ok(location, fetch_filter):
+            continue
+        job_id = str(item["id"])
+        jobs.append(Job(
+            external_id=job_id,
+            title=" ".join((item.get("title") or "").split()),
+            location=location,
+            url=f"https://{slug}/careers/jobdetails/{job_id}",
+            posted_at=item.get("publishedOn"),
+        ))
+    return jobs
+
+
+def fetch_workable(slug, fetch_filter=None, cutoff=None):
+    """slug = Workable account: the name in apply.workable.com/<name>, or the number in a site's embed code
+    'whr_embed(570068, ...)'. fetch_filter = location ('India' also accepts Indian cities). One request.
+    """
+    data = _get_json(f"https://apply.workable.com/api/v1/widget/accounts/{slug}", headers=BROWSER_HEADERS) or {}
+    jobs = []
+    for item in data.get("jobs") or []:
+        places = item.get("locations") or [{"city": item.get("city"), "region": item.get("state"),
+                                            "country": item.get("country")}]
+        location = _join_places((p.get("city"), p.get("region"), p.get("country")) for p in places
+                                if not p.get("hidden"))
+        if item.get("telecommuting") and not location:
+            location = "Remote"
+        if fetch_filter and not _place_ok(location, fetch_filter):
+            continue
+        code = item.get("shortcode")
+        if not code:
+            continue
+        jobs.append(Job(
+            external_id=code,
+            title=" ".join((item.get("title") or "").split()),
+            location=location,
+            url=item.get("url") or f"https://apply.workable.com/j/{code}",
+            posted_at=item.get("published_on") or item.get("created_at"),
+        ))
+    return jobs
+
+
 FETCHERS = {
     "ashby": fetch_ashby,
     "amazon": fetch_amazon,
@@ -838,6 +957,8 @@ FETCHERS = {
     "zoho": fetch_zoho,
     "talentbrew": fetch_talentbrew,
     "ripplehire": fetch_ripplehire,
+    "keka": fetch_keka,
+    "workable": fetch_workable,
     "psu": fetch_psu,
 }
 
