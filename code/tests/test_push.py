@@ -1,5 +1,6 @@
 # Tests for the phone push alerts (watcher/push.py), the push settings and the repository queries.
 # Offline: the HTTP post, sleep and database are faked.
+import json
 import os
 import unittest
 from unittest.mock import patch
@@ -15,9 +16,14 @@ TOKEN_A2 = "ExponentPushToken[aaa2]"
 TOKEN_B = "ExponentPushToken[bbbb]"
 
 
-def job(number, title="Engineer", location="Pune", url=None):
+def job(number, title="Engineer", location="Pune", url=None, db_id=None):
     return Job(external_id=str(number), title=title, location=location,
-               url=f"https://x.test/{number}" if url is None else url)
+               url=f"https://x.test/{number}" if url is None else url, db_id=db_id)
+
+
+def uid(number):
+    """A database id (UUID) for job number `number`."""
+    return f"00000000-0000-4000-8000-{number:012d}"
 
 
 class FakeResponse:
@@ -53,13 +59,24 @@ class FakePost:
 
 
 class FakeRepo:
-    def __init__(self, watchers=None, tokens=None, fail=None, keywords=None, keyword_fail=None):
+    def __init__(self, watchers=None, tokens=None, fail=None, keywords=None, keyword_fail=None, job_ids=None,
+                 ids_fail=None):
         self.watchers = watchers or {}
         self.tokens = tokens or []
         self.fail = fail
         self.keywords = keywords or {}
         self.keyword_fail = keyword_fail
+        self.job_ids = job_ids or {}  # (company_id, external_id) -> jobs.id
+        self.ids_fail = ids_fail
+        self.id_lookups = []
         self.deleted = []
+
+    def get_job_ids(self, pairs):
+        pairs = list(pairs)
+        self.id_lookups.append(pairs)
+        if self.ids_fail:
+            raise self.ids_fail
+        return {pair: self.job_ids[pair] for pair in pairs if pair in self.job_ids}
 
     def get_keyword_watchers(self):
         if self.keyword_fail:
@@ -82,21 +99,51 @@ class FakeRepo:
 
 
 class MessageTests(unittest.TestCase):
-    def test_one_job_names_company_and_carries_the_link(self):
-        message = push.build_message([("Salesforce", job(1, title="Graduate Engineer"))])
+    def test_one_job_names_company_and_carries_its_id_not_the_link(self):
+        message = push.build_message([("Salesforce", job(1, title="Graduate Engineer", db_id=uid(1)))])
         self.assertEqual(message["title"], "New job at Salesforce")
         self.assertEqual(message["body"], "Graduate Engineer (Pune)")
-        self.assertEqual(message["data"], {"url": "https://x.test/1"})
+        # Tapping opens the app on this job; the link never goes into the data (old apps opened it at once).
+        self.assertEqual(message["data"], {"jobIds": [uid(1)], "total": 1})
 
-    def test_one_job_without_safe_link_has_no_url(self):
-        message = push.build_message([("Acme", job(1, url="javascript:alert(1)"))])
-        self.assertEqual(message["data"], {})
+    def test_without_id_the_data_is_empty(self):
+        # Old apps and new ones open the Jobs tab then; never the browser.
+        self.assertEqual(push.build_message([("Acme", job(1))])["data"], {})
+        self.assertEqual(push.build_message([("Acme", job(1, db_id="not-a-uuid"))])["data"], {})
+        self.assertEqual(push.build_message([("Acme", job(1, db_id=uid(1) + "\n"))])["data"], {})
 
     def test_several_jobs_of_one_company(self):
-        message = push.build_message([("Intel", job(1, title="A")), ("Intel", job(2, title="B"))])
+        message = push.build_message([("Intel", job(1, title="A", db_id=uid(1))),
+                                      ("Intel", job(2, title="B", db_id=uid(2)))])
         self.assertEqual(message["title"], "2 new jobs at Intel")
         self.assertEqual(message["body"], "A\nB")
-        self.assertEqual(message["data"], {})
+        self.assertEqual(message["data"], {"jobIds": [uid(1), uid(2)], "total": 2})
+
+    def test_ids_keep_the_order_skip_missing_and_repeated(self):
+        jobs = [("A", job(1, db_id=uid(3))), ("B", job(2)), ("C", job(3, db_id=uid(1))), ("D", job(4, db_id=uid(3)))]
+        self.assertEqual(push.build_message(jobs)["data"], {"jobIds": [uid(3), uid(1)], "total": 4})
+
+    def test_ids_are_capped_and_the_payload_stays_small(self):
+        # 120 jobs with the longest (non-ASCII) texts: at most MAX_JOB_IDS ids, the full count in "total",
+        # and the whole notification far below Expo's 4096-byte limit.
+        jobs = [("Société " + "é" * 300, job(i, title="Ingénieur " + "ü" * 500, db_id=uid(i))) for i in range(120)]
+        message = push.build_message(jobs)
+        self.assertEqual(message["data"]["jobIds"], [uid(i) for i in range(push.MAX_JOB_IDS)])
+        self.assertEqual(message["data"]["total"], 120)
+        self.assertNotIn("url", message["data"])
+        size = len(json.dumps(message, ensure_ascii=False).encode("utf-8"))
+        self.assertLessEqual(size, push.MAX_PAYLOAD_BYTES)
+
+    def test_ids_are_dropped_from_the_end_if_the_payload_would_be_too_big(self):
+        jobs = [("Intel", job(i, db_id=uid(i))) for i in range(10)]
+        with patch.object(push, "MAX_PAYLOAD_BYTES", 250):
+            message = push.build_message(jobs)
+            data = message["data"]
+            self.assertLessEqual(len(json.dumps(message, ensure_ascii=False).encode("utf-8")), 250)
+        self.assertTrue(0 < len(data["jobIds"]) < 10)
+        self.assertEqual(data["jobIds"], [uid(i) for i in range(len(data["jobIds"]))])
+        with patch.object(push, "MAX_PAYLOAD_BYTES", 10):
+            self.assertEqual(push.build_message(jobs)["data"], {})  # no room at all: plain Jobs-tab alert
 
     def test_many_jobs_of_several_companies_are_cut_to_a_few_lines(self):
         jobs = [("Intel", job(1, title="A")), ("Acme", job(2, title="B")), ("Acme", job(3, title="C")),
@@ -235,6 +282,33 @@ class SendTests(unittest.TestCase):
         with self.assertLogs("watcher", level="ERROR"):
             self.assertFalse(self.send([("c1", "Intel", job(1))], repo, FakePost()))
 
+    def test_job_ids_are_looked_up_for_phone_users_only_and_sent(self):
+        # u1 (phone) watches c1; u2 watches c2 but has no phone: only c1's jobs are looked up.
+        repo = FakeRepo({"c1": {"u1"}, "c2": {"u2"}}, [{"token": TOKEN_A, "user_id": "u1"}],
+                        job_ids={("c1", "1"): uid(1), ("c1", "2"): uid(2), ("c2", "3"): uid(3)})
+        post = FakePost(ok_tickets(1))
+        alerts = [("c1", "Intel", job(1)), ("c1", "Intel", job(2)), ("c2", "Acme", job(3))]
+        result = self.send(alerts, repo, post)
+        self.assertEqual(result["sent"], 1)
+        self.assertEqual(repo.id_lookups, [[("c1", "1"), ("c1", "2")]])
+        message = post.calls[0][1]["json"][0]
+        self.assertEqual(message["data"], {"jobIds": [uid(1), uid(2)], "total": 2})
+        self.assertNotIn("x.test", json.dumps(message))  # no job link anywhere in the notification
+
+    def test_no_lookup_without_phones(self):
+        repo = FakeRepo({"c1": {"u1"}}, [])
+        self.send([("c1", "Intel", job(1))], repo, FakePost())
+        self.assertEqual(repo.id_lookups, [])
+
+    def test_failed_id_lookup_still_sends_a_plain_alert(self):
+        repo = FakeRepo({"c1": {"u1"}}, [{"token": TOKEN_A, "user_id": "u1"}], ids_fail=RuntimeError("timeout"))
+        post = FakePost(ok_tickets(1))
+        with self.assertLogs("watcher", level="WARNING") as logs:
+            result = self.send([("c1", "Intel", job(1))], repo, post)
+        self.assertEqual(result["sent"], 1)
+        self.assertEqual(post.calls[0][1]["json"][0]["data"], {})  # tap opens the Jobs tab
+        self.assertIn("job ids not read", "\n".join(logs.output))
+
     def test_bad_json_answer_counts_as_failed(self):
         repo = FakeRepo({"c1": {"u1"}}, [{"token": TOKEN_A, "user_id": "u1"}])
         with self.assertLogs("watcher", level="ERROR"):
@@ -360,7 +434,20 @@ class RepositoryPushTests(unittest.TestCase):
         client = FakeClient()
         self.assertEqual(SupabaseRepository(client).get_company_watchers([]), {})
         self.assertEqual(SupabaseRepository(client).get_push_tokens(set()), [])
+        self.assertEqual(SupabaseRepository(client).get_job_ids([]), {})
         self.assertEqual(client.queries, [])
+
+    def test_job_ids_per_company_in_chunks(self):
+        pairs = [("c1", str(i)) for i in range(30)] + [("c2", "x"), ("c2", "x"), (None, "y"), ("c3", "")]
+        client = FakeClient([{"id": uid(1), "external_id": "1"}, {"id": uid(9), "external_id": "not-asked"}],
+                            [{"id": uid(2), "external_id": "29"}], [{"id": uid(3), "external_id": "x"}])
+        found = SupabaseRepository(client).get_job_ids(pairs)
+        self.assertEqual(found, {("c1", "1"): uid(1), ("c1", "29"): uid(2), ("c2", "x"): uid(3)})
+        self.assertEqual(len(client.queries), 3)  # c1: 25 + 5 external ids, c2: 1
+        table, steps = client.queries[0]
+        self.assertEqual(table, "jobs")
+        self.assertIn(("eq", ("company_id", "c1")), steps)
+        self.assertEqual(len(dict(steps)["in_"][1]), 25)
 
 
 if __name__ == "__main__":
