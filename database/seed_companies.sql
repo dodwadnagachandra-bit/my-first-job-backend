@@ -23,4 +23,9 @@ on conflict (ats_type, ats_slug) do nothing;
 -- 32 more (17 checked from GitHub, 15 Workday from the PC) are in migration_step13_more_companies.sql.
 -- 70 more outside tech (pharma, healthcare, chemicals, agriculture, FMCG, automotive/EV, energy, manufacturing,
 -- aerospace, logistics, banking/fintech, edtech; all checked from GitHub) are in migration_step19_more_sectors.sql.
+-- 4 more in aerospace, space and drones (The ePlane Company, Airbound, Vecros, SES; all checked from GitHub, with
+-- their website) are in migration_step21_aerospace.sql.
+-- 8 more read by the new keka / workable readers and the webpage 'heading:' option (VyomIC, Aequs, SatSure,
+-- Sarla Aviation, Astrome, CropIn, Exponent Energy, Teachmint) are in migration_step22_more_readers.sql, which
+-- also adds the reader names keka and workable.
 -- Workday companies answer "429 Too Many Requests" to GitHub's servers, so the PC checks them.
