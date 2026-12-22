@@ -1,4 +1,4 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Optional
 
 
@@ -14,3 +14,6 @@ class Job:
     # True when the reader could not confirm the job passes its filter (Workday 'N Locations' job whose page was not
     # read). The detector never adds or announces such a job; it only keeps an already stored one open. Not saved.
     unverified: bool = False
+    # The stored row's primary key (jobs.id), only known after saving: push alerts put it into the notification so
+    # the app can show exactly these jobs (watcher/push.py). Not saved, not compared.
+    db_id: Optional[str] = field(default=None, compare=False)

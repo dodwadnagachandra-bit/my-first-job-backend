@@ -3,13 +3,19 @@
 # sent through the Expo push service (https://docs.expo.dev/push-notifications/sending-notifications/).
 # Who watches what: tables user_companies and user_keywords; phones: table push_tokens
 # (database/migration_step11_push_tokens.sql, migration_step12_user_keywords.sql).
+# Tapping the notification opens the app on a list of exactly these jobs (App: AlertJobsScreen): the data carries the
+# jobs' database ids {"jobIds": [...], "total": N}, at most MAX_JOB_IDS, never a link (the app never opens the
+# browser straight from a tap). Without ids (lookup failed) the data is {} and a tap opens the Jobs tab.
 # Never raises into the run: problems are logged and counted (the jobs are already stored, the email already went).
 # Expo first answers with "tickets" (accepted or not). Delivery "receipts" are not polled yet, so a phone that
 # became invalid only after Expo accepted the message is noticed on a later run (DeviceNotRegistered ticket).
+import json
 import logging
 import math
+import re
 import time
 from collections import OrderedDict
+from dataclasses import replace
 
 import requests
 
@@ -27,6 +33,10 @@ CHANNEL_ID = "job-alerts"  # Android notification channel; the app creates it (A
 MAX_LINES = 3  # job lines in the body of a notification with several jobs
 MAX_TITLE = 80
 MAX_BODY = 240
+MAX_JOB_IDS = 50  # job ids in one notification (the title and body already give the full count); the app caps too
+# Expo refuses a notification over 4096 bytes (title + body + data); stay well below, whatever the texts hold.
+MAX_PAYLOAD_BYTES = 3500
+UUID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", re.IGNORECASE)  # fullmatch
 
 
 def _shorten(text, limit):
@@ -34,14 +44,35 @@ def _shorten(text, limit):
     return text if len(text) <= limit else text[: limit - 3].rstrip() + "..."
 
 
-def _safe_link(url):
-    """Only http(s) links go to the phone; the app opens them in the browser."""
-    url = (url or "").strip()
-    return url if url.lower().startswith(("http://", "https://")) and " " not in url else ""
+def _job_ids(jobs):
+    """The database ids of the notification's jobs, in its order, each once, only real UUIDs, at most MAX_JOB_IDS."""
+    ids = []
+    for _, job in jobs:
+        job_id = str(job.db_id or "")
+        if UUID.fullmatch(job_id) and job_id not in ids:
+            ids.append(job_id)
+            if len(ids) == MAX_JOB_IDS:
+                break
+    return ids
+
+
+def _payload_bytes(title, body, data):
+    return len(json.dumps({"title": title, "body": body, "data": data}, ensure_ascii=False).encode("utf-8"))
+
+
+def _tap_data(title, body, jobs):
+    """{"jobIds": [...], "total": N} for the app's list of these jobs, kept under MAX_PAYLOAD_BYTES; {} without ids."""
+    ids = _job_ids(jobs)
+    data = {"jobIds": ids, "total": len(jobs)} if ids else {}
+    while ids and _payload_bytes(title, body, data) > MAX_PAYLOAD_BYTES:
+        ids.pop()  # never reached with the current limits (50 ids + the longest texts are about 3 KB)
+        data = {"jobIds": ids, "total": len(jobs)} if ids else {}
+    return data
 
 
 def build_message(jobs):
-    """Title, body and data of the one notification for a user. jobs: [(company_name, job)], at least one."""
+    """Title, body and data of the one notification for a user. jobs: [(company_name, job)], at least one.
+    Tapping it opens the app on these jobs (data jobIds, from job.db_id), never the browser."""
     companies = list(OrderedDict.fromkeys(name for name, _ in jobs))
     count = len(jobs)
     if count == 1:
@@ -51,8 +82,6 @@ def build_message(jobs):
         if job.location:
             line += f" ({job.location})"
         body = _shorten(line, MAX_BODY)
-        link = _safe_link(job.url)
-        data = {"url": link} if link else {}  # tapping opens the job page
     else:
         one_company = len(companies) == 1
         title = f"{count} new jobs at {companies[0]}" if one_company else f"{count} new jobs"
@@ -65,8 +94,8 @@ def build_message(jobs):
         body = "\n".join(_shorten(line, MAX_BODY // MAX_LINES) for line in lines)
         if len(body) > MAX_BODY:
             body = body[: MAX_BODY - 3].rstrip() + "..."
-        data = {}  # no single link: tapping opens the Jobs tab
-    return {"title": _shorten(title, MAX_TITLE), "body": body, "data": data}
+    title = _shorten(title, MAX_TITLE)
+    return {"title": title, "body": body, "data": _tap_data(title, body, jobs)}
 
 
 def users_for_job(company_id, job, watchers, keywords_by_user):
@@ -87,6 +116,25 @@ def jobs_for_users(alerts, watchers, keywords_by_user=None):
         for user_id in sorted(users_for_job(company_id, job, watchers, keywords_by_user or {})):
             jobs_by_user.setdefault(user_id, []).append((name, job))
     return jobs_by_user
+
+
+def with_job_ids(alerts, repo, phone_users, watchers, keywords_by_user):
+    """alerts with job.db_id filled in from the database, for the jobs that go to at least one phone (only those are
+    looked up). Never raises: when the lookup fails the alerts come back unchanged and taps open the Jobs tab."""
+    try:
+        wanted = [(company_id, job.external_id) for company_id, _, job in alerts
+                  if not job.db_id and users_for_job(company_id, job, watchers, keywords_by_user) & phone_users]
+        ids = repo.get_job_ids(wanted) if wanted else {}
+        filled = []
+        for company_id, name, job in alerts:
+            if not job.db_id:
+                job = replace(job, db_id=ids.get((str(company_id), job.external_id)))
+            filled.append((company_id, name, job))
+        return filled
+    except Exception as error:
+        log.warning("Push alerts: job ids not read (%s: %s); tapping these alerts opens the Jobs tab",
+                    type(error).__name__, error)
+        return alerts
 
 
 def build_messages(jobs_by_user, tokens):
@@ -205,6 +253,14 @@ def _send(alerts, repo, settings, post, sleep):
         log.error("Push alerts NOT sent: could not read the phones (%s: %s). "
                   "Is database/migration_step11_push_tokens.sql applied?", type(error).__name__, error)
         return False
+    phone_users = {row.get("user_id") for row in tokens if row.get("token")} & set(jobs_by_user)
+    if phone_users:
+        alerts = with_job_ids(alerts, repo, phone_users, watchers, keywords_by_user)
+        try:
+            jobs_by_user = jobs_for_users(alerts, watchers, keywords_by_user)
+        except Exception as error:  # cannot really happen (it worked above), but the run must go on
+            log.error("Could not work out who to alert: %s", error)
+            return False
     try:
         messages = build_messages(jobs_by_user, tokens)
     except Exception as error:  # a strange job value must not stop the run

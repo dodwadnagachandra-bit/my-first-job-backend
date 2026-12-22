@@ -161,6 +161,25 @@ class SupabaseRepository:
                 lambda: self.client.table("push_tokens").select("token,user_id").in_("user_id", chunk).order("token")))
         return tokens
 
+    def get_job_ids(self, pairs):
+        """Primary keys of stored jobs: {(company_id, external_id): jobs.id} for the given pairs (push alerts put
+        them into the notification). Pairs not found are simply missing from the answer."""
+        by_company = {}
+        for company_id, external_id in pairs:
+            if company_id and external_id:
+                by_company.setdefault(str(company_id), set()).add(str(external_id))
+        found = {}
+        for company_id in sorted(by_company):
+            external_ids = sorted(by_company[company_id])
+            for i in range(0, len(external_ids), CHUNK_SIZE):  # ids travel in the web address; PSU ids are links
+                chunk = external_ids[i : i + CHUNK_SIZE]
+                rows = (self.client.table("jobs").select("id,external_id").eq("company_id", company_id)
+                        .in_("external_id", chunk).execute().data or [])
+                for row in rows:
+                    if row.get("id") and row.get("external_id") in by_company[company_id]:
+                        found[(company_id, row["external_id"])] = str(row["id"])
+        return found
+
     def delete_push_tokens(self, tokens):
         """Removes phones that Expo says no longer exist (app uninstalled)."""
         tokens = sorted(set(tokens))
