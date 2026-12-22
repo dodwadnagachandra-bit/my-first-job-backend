@@ -1,0 +1,114 @@
+[
+ {
+  "id": 60001,
+  "title": "Graduate Engineering Trainee - Guidance and Navigation Controls",
+  "departmentIdentifier": "a2e7d348-1856-41cb-8029-60f634b27339",
+  "departmentName": "Engineering, Production & Testing",
+  "jobLocations": [
+   {
+    "id": 13431,
+    "name": "Bangalore",
+    "city": "Bangalore",
+    "state": "KA",
+    "countryCode": "IN",
+    "countryName": "India"
+   }
+  ],
+  "jobType": 2,
+  "experience": "1+",
+  "jobNumber": "SA119",
+  "salaryRange": {
+   "currency": "INR",
+   "salaryPeriod": 0,
+   "cultureInfo": "en-IN"
+  },
+  "salaryRangeFormat": "",
+  "publishedOn": "2026-09-21T09:34:11.697Z",
+  "publishedSinceDays": 92,
+  "skillNames": [
+   "GNC",
+   "Flight Control Systems",
+   "Controls Theory",
+   "Flight Dynamics",
+   "Flight mechanics"
+  ]
+ },
+ {
+  "id": 59602,
+  "title": "Flight Controls Law Engineer",
+  "departmentIdentifier": "a2e7d348-1856-41cb-8029-60f634b27339",
+  "departmentName": "Engineering, Production & Testing",
+  "jobLocations": [
+   {
+    "id": 13431,
+    "name": "Bangalore",
+    "city": "Bangalore",
+    "state": "KA",
+    "countryCode": "IN",
+    "countryName": "India"
+   }
+  ],
+  "jobType": 2,
+  "experience": "4+",
+  "jobNumber": "SA99",
+  "salaryRange": {
+   "currency": "INR",
+   "salaryPeriod": 0,
+   "cultureInfo": "en-IN"
+  },
+  "salaryRangeFormat": "",
+  "publishedOn": "2026-09-21T09:34:46.31Z",
+  "publishedSinceDays": 92,
+  "skillNames": []
+ },
+ {
+  "id": 54587,
+  "title": "Senior Avionics Engineer",
+  "departmentIdentifier": "a2e7d348-1856-41cb-8029-60f634b27339",
+  "departmentName": "Engineering, Production & Testing",
+  "jobLocations": [
+   {
+    "id": 13431,
+    "name": "Bangalore",
+    "city": "Bangalore",
+    "state": "KA",
+    "countryCode": "IN",
+    "countryName": "India"
+   }
+  ],
+  "jobType": 2,
+  "experience": "8 years",
+  "jobNumber": "SA100",
+  "salaryRange": {
+   "currency": "INR",
+   "salaryPeriod": 0,
+   "cultureInfo": "en-IN"
+  },
+  "salaryRangeFormat": "",
+  "publishedOn": "2026-01-14T06:55:50.2Z",
+  "publishedSinceDays": 342,
+  "skillNames": [
+   "Flight Control Systems",
+   "Avionics"
+  ]
+ },
+ {
+  "id": 148859,
+  "title": "AI Product Lead",
+  "departmentIdentifier": "312d6936-dcc4-4cc9-a0cb-c07ff04ac1ef",
+  "departmentName": "Dhaarini",
+  "jobLocations": [],
+  "jobType": 2,
+  "experience": "5 - 7",
+  "jobNumber": "2024245",
+  "salaryRange": {
+   "currency": "INR",
+   "salaryPeriod": 0,
+   "cultureInfo": "en-IN"
+  },
+  "salaryRangeFormat": "",
+  "publishedOn": "2026-06-29T11:50:01.55Z",
+  "publishedSinceDays": 176,
+  "skillNames": []
+ }
+]
