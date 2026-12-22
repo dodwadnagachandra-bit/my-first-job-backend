@@ -115,7 +115,10 @@ Keep it tidy: no walkthrough or one-time debug files. Paths below without a fold
   Queued jobs expire 48 h after the job was found or when closed. Profile > "Email alerts" switches it off.
 * `watcher/push.py`: phone push alerts via the Expo push API (after the email in `run_once.py`; never stops the run).
   ONE notification per phone per run, for jobs of the user's companies (`user_companies`) OR titles matching their
-  role keywords (`user_keywords`, rule in `watcher/keywords.py` = `App/src/lib/keywords.ts`). 100 per request,
+  role keywords (`user_keywords`, rule in `watcher/keywords.py` = `App/src/lib/keywords.ts`). Data =
+  `{"jobIds": [jobs.id, max 50], "total": N}` (ids looked up by `repo.get_job_ids`, payload kept < 3500 bytes; no
+  link: a tap opens the app's "From your alert" list, `App/src/screens/AlertJobsScreen.tsx`; lookup failed = `{}` =
+  Jobs tab; old app builds open the Jobs tab for both). 100 per request,
   3 polite tries, DeviceNotRegistered tokens deleted, no receipts polling yet. On by default; `PUSH_ALERTS=off`
   disables; optional `EXPO_ACCESS_TOKEN`. `checker.run_all` also returns `new_job_company_ids`.
 * `watcher/log_privacy.py`: the GitHub run logs are PUBLIC, so `run_once.py` logs through it: no HTTP request lines (they
@@ -231,16 +234,21 @@ Sign-in tested on King's phone 6 Dec 2026),
   `heading:More Details$`, its own WordPress list, 1 job), SatSure (keka, 16), Sarla Aviation (keka, 4), Astrome
   (workable account 570068, 9), and from step 19's Keka list CropIn (keka `cropinhrms.keka.com`, 0 open jobs, the
   list works), Exponent Energy (keka, 1), Teachmint (keka, 49); tested with `check_feed.py` 22 Dec 2026, about 1 s
-  each, so about 10 s per GitHub run in total; run AFTER migration 20; safe twice). NOT APPLIED yet: after applying,
-  run `python fetch_logos.py` from `code`. Step-19 re-tests (Keka added; Darwinbox blocked; other systems not
-  re-tested) are in `data/step22_candidates.csv`. Tested on PGlite in
+  each, so about 10 s per GitHub run in total; run AFTER migration 20; safe twice). APPLIED 22 Dec 2026 (code on
+  GitHub first, logos saved; GitHub run 1587 checked all 12 of steps 21-22). Step-19 re-tests (Keka added;
+  Darwinbox blocked; other systems not re-tested) are in `data/step22_candidates.csv`. Tested on PGlite in
   `supabase/functions/tests/more_readers_sql_test.ts`.
+  `migration_step23_airbus.sql` (Airbus, workday `ag/wd3/Airbus`, filter `India`, website airbus.com; Supabase Edge
+  checker, PC as backup; the only new Workday company, Curtiss-Wright and Woodward stay "workday - later"). Measured
+  from the PC 22 Dec 2026: 270 India jobs (198 "Bangalore Area"), 10 in the last 2 days; one check = 15 list pages
+  + 1 "N Locations" job page, about 49 s (two runs). NOT APPLIED yet: after applying, run `python fetch_logos.py`.
+  Tested on PGlite in `supabase/functions/tests/airbus_sql_test.ts`.
 * Tests: from the `code` folder, `python -m unittest discover -s tests` (about 428 tests, all offline; the real-SVG ones skip without resvg_py). Run before every commit.
   `tests/fixtures/workday_cases.json` = Workday cases shared by the Python reader (`tests/test_workday_port.py`) and the
   Edge Function port (`supabase/functions/tests/workday_checker_test.ts`): change both readers together.
   Edge Function tests (Deno 2 is in `downloads/deno`, its cache in `downloads/deno_cache`), from the top folder in
   PowerShell: `$env:DENO_DIR="downloads\deno_cache"; downloads\deno\deno.exe test --allow-read --allow-env supabase\functions\tests`
-  (about 127 tests, offline; also `deno.exe check supabase\functions\workday-checker\index.ts` and `deno.exe lint supabase\functions`).
+  (about 129 tests, offline; also `deno.exe check supabase\functions\workday-checker\index.ts` and `deno.exe lint supabase\functions`).
   `migration_sql_test.ts` runs migration 14 on PGlite (Postgres in WebAssembly, npm package cached in
   `downloads/deno_cache`) with stand-ins for Vault and the roles: alert queue and company-picking rules.
   `migration16_sql_test.ts` (pass functions on PGlite, helper `pg_test_db.ts`) and `workday_pass_test.ts` (passes
@@ -285,6 +293,12 @@ Sign-in tested on King's phone 6 Dec 2026),
   goes first in each call, so while Citi/Accenture passes run the other companies may slip to 30-40 min.
   Pass state: `select name, edge_too_big, edge_pass_started_at, edge_resume_offset, edge_pass_raw_jobs from companies
   where edge_too_big or edge_pass_started_at is not null;`.
+  Measured 22 Dec 2026 before step 23 (50 Workday companies): last_checked_at on average 15 min old, at most 26 min,
+  none over 40 min; 251 Edge calls in 24 h (Workday + PSU) averaged 45.8 s, 66 over 80 s; Citi and Accenture
+  edge_too_big. Airbus (step 23, about 49 s per check from the PC: 15 list pages + 1 job page) fits one call when it
+  starts a call; started more than about 40 s into a call it is cut short and freed for the next call, where it starts first. If Workday answers much
+  slower it becomes edge_too_big and is read in passes (new jobs then show up ~2-10 min later, a filled job closes
+  only after two passes miss it). After applying step 23, look again at the query above for a day before adding more.
 
 ## PSUs on Supabase (Edge Function `psu-checker`, migration 17)
 * `supabase/functions/psu-checker/`: faithful TypeScript port of `psu*.py` + `pdf_text.py` (Python-style html.parser,
@@ -326,7 +340,8 @@ Sign-in tested on King's phone 6 Dec 2026),
   `EXPO_ACCESS_TOKEN` (only with Expo "enhanced push security").
 * King's PC: `run_workday.bat` (ONLY_ATS=workday,psu + ALSO_COMPANIES=Merck KGaA, Tata AIG, RTX: these refuse GitHub's
   servers; GitHub skips the first two with SKIP_COMPANIES and also tries RTX, which it can read sometimes) every 30 min via Windows Task Scheduler (35 Workday
-  companies took ~18 min; the 15 Workday companies of step 13 add about 3-6 min, so ~21-24 min of the 30;
+  companies took ~18 min; the 15 Workday companies of step 13 add about 3-6 min, so ~21-24 min of the 30; Airbus
+  (step 23) adds about 50 s when the PC has to check it (only if the Edge has not checked it for 45 min);
   add no more Workday companies without measuring a run in `workday_log.txt`; battery power allowed since 4 Dec 2026, and re-creating the task with the command below resets that), started HIDDEN through `run_workday_hidden.vbs` (a visible window got closed and killed runs):
   `schtasks /Create /F /SC MINUTE /MO 30 /TN "MyFirstJob Workday" /TR "wscript.exe \"N:\My_project\My_First_Job\run_workday_hidden.vbs\""`.
   Log: `workday_log.txt` (timestamped per run). Only runs while the PC is on. Once the Edge checker runs, the PC is
@@ -357,11 +372,10 @@ Tables `companies` (ats_type, ats_slug, careers_url, fetch_filter, active, last_
   jobs without a date are kept.
 
 ## Status (22 Dec 2026)
-226 companies in the database, all active (step 21 applied 22 Dec 2026): 50 Workday (Supabase Edge checker, PC as
-backup), 15 PSU (PC), 161 others (GitHub; 70 of them in other sectors from step 19, 4 aerospace from step 21).
-Step 22 (written 22 Dec 2026, not applied yet) adds 8 on GitHub: then 234 companies, 169 on GitHub. Upload
-`code/watcher/fetchers.py` to GitHub BEFORE applying it: the old code logs "Unsupported ATS type" for keka/workable
-and reads 0 jobs for the two `heading:` webpage rows (their filter means nothing to it). GitHub has all backend code of 7 Dec 2026 (push, keywords, factory towns,
+234 companies in the database, all active (steps 21 and 22 applied 22 Dec 2026): 50 Workday (Supabase Edge
+checker, PC as backup), 15 PSU (PC), 169 others (GitHub; 70 in other sectors from step 19, 4 aerospace from step 21,
+8 from the keka/workable/webpage-heading readers of step 22). Step 23 (written 22 Dec 2026, not applied yet) adds
+Airbus as a Workday company: then 235 companies, 51 Workday. GitHub has all backend code of 7 Dec 2026 (push, keywords, factory towns,
 migrations 8-15, alert queue, Edge checker; uploaded 7 Dec night, every file checked against the PC). The App folder is not on GitHub.
 To upload: copy the changed files (never `.env`) into `downloads/my-first-job-backend` (a clone), then commit and
 push with GitHub Desktop. Or Claude uploads them itself through Claude in Chrome (Brave, extension installed 5 Dec 2026):
@@ -429,8 +443,8 @@ every 15 min) starts it through workflow_dispatch with a fine-grained token `cro
   also posts there). Still out: Darwinbox (Pixxel; API blocked), Kula (Digantara) and Breezy (Embraer) answer 403 to
   scripts; Webbtree (ideaForge), Naukri (Cyient), TCS Chroma (Tata Advanced Systems), Taleo (Textron) have no reader.
   A `heading:` page gives no location and no date (the job id is the link address); if the site changes its layout
-  the reader may read 0 jobs or wrong titles (check its log line). Workday later: Airbus
-  (~290 India results), Curtiss-Wright, Woodward. Lockheed Martin (Eightfold) and Leonardo have no India jobs. Some
+  the reader may read 0 jobs or wrong titles (check its log line). Airbus added as Workday in step 23; Workday
+  later: Curtiss-Wright, Woodward. Lockheed Martin (Eightfold) and Leonardo have no India jobs. Some
   sites answer 403/time out to scripts, also with browser headers (Safran and Zen show a bot check; Moog, Parker,
   Viasat, Data Patterns, Ananth 403; Paras, Centum, MTAR and others time out).
 
