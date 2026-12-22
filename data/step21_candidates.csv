@@ -1,0 +1,107 @@
+company,sector,ats_type,slug,filter,result,jobs_seen,runs_on,note
+The ePlane Company,Aerospace (eVTOL),zoho,eplane.zohorecruit.in,,added,87,GitHub,30 in last 2 days; 2.5 s with check_feed.py; all 87 jobs in Chennai; linked from eplane.ai
+Airbound,Drones (delivery),ashby,airbound,,added,21,GitHub,"0 in last 2 days; 1.8 s with check_feed.py; linked from airbound.com/careers; no filter: all 21 jobs in India (Bangalore 20, Guntur 1) and Guntur is not in the usual city pattern"
+Vecros,Drones,zoho,vecros.zohorecruit.com,,added,1,GitHub,0 in last 2 days; 3.7 s with check_feed.py; 1 job (Bangalore); Zoho .com host found in vecros.com's site script
+SES,Space (satellite operator),successfactors,careers.ses.com,India,added,7,GitHub,"2 in last 2 days; 3.8 s with check_feed.py; all 7 in Chennai; SuccessFactors RSS (newest 20, no location check)"
+VyomIC,Space,webpage,https://www.vyomic.space/careers,heading:^Apply Now$,added (step 22),19,GitHub,"step 22: webpage reader with the new 'heading:' option, titles from the job cards (e.g. 'GNSS Signal Design / Waveform Engineer'); 0.9 s with check_feed.py; all jobs in Bengaluru, the page shows no location in the link, so location stays empty. Step 21: needs reader option (every link says 'Apply Now'); vyomic.com is a parked domain"
+Pixxel,Space,darwinbox,pixxel.darwinbox.in,,blocked,,,"Darwinbox: step 22 found its job API (/ms/candidateapi/job/alljobs) but Cloudflare answers 403 'Sorry, you have been blocked' to every script (Python, curl), also with the page's cookie; the careers page itself loads"
+Dhruva Space,Space,,https://www.dhruvaspace.com/careers,,no feed,,,apply by email (careers@dhruvaspace.com); a dhruvaspace.zohorecruit.in site exists but is empty and not linked from their site
+Digantara,Space,kula,careers.kula.ai/digantara,,blocked,,,Kula: careers.kula.ai answers 403 to scripts (step 22)
+Bellatrix Aerospace,Space,,https://bellatrix.aero,,no feed,,,Framer site without a careers page or job list; bellatrixaerospace.com does not answer
+Manastu Space,Space,,https://manastuspace.com/careers,,no feed,,,"openings written on the page, apply by email; a manastuspace.zohorecruit.in site exists but is empty and not linked"
+PierSight Space,Space,,https://piersight.space/company/careers,,no feed,,,JavaScript-built page; no hiring system found in the page or its scripts
+GalaxEye,Space,,https://www.galaxeye.space,,no feed,,,applications through a Google Form; a galaxeye.zohorecruit.in site exists but is empty and not linked
+Kawa Space,Space,,https://www.kawaspace.com,,no feed,,,Squarespace site; careers page 404; no hiring system found
+TakeMe2Space,Space,,https://tm2space.com,,no feed,,,takeme2space.com is a parked domain; tm2space.com has no careers page or hiring system
+OrbitAID Aerospace,Space,,https://orbitaid.space,,unreachable,,,orbitaid.space and orbitaid.in do not answer; retried once with browser headers (curl) in step 22: still no usable page
+NSpace Tech,Space,,https://www.nspacetech.in,,no feed,,,no careers page or hiring system found; nspacetech.com does not answer
+Ananth Technologies,Space,,https://www.ananthtech.com,,unreachable,,,site answers 403 to scripts; retried once with browser headers (curl) in step 22: still no usable page
+XDLINKS,Space,,https://www.xdlinks.com,,unreachable,,,xdlinks.com and xdlinks.in do not answer; retried once with browser headers (curl) in step 22: still no usable page
+Astrogate Labs,Space,,https://www.astrogatelabs.com,,no feed,,,no careers page or hiring system found (astrogate.space is an unrelated site)
+SatSure,Space (Earth observation),keka,satsure.keka.com,,added (step 22),16,GitHub,"step 22 keka reader; 0 in last 2 days; 0.9 s; all in Bangalore (2 without a location), so no filter"
+Inspecity,Space,,https://www.inspecity.com/careers,,no feed,,,"Framer page, apply by email (career@inspecity.com)"
+EtherealX,Space,,https://www.etherealx.space,,no feed,,,etherealx.space now redirects to another site (guild.world); an etherealx.zohorecruit.in site exists but is empty and not linked
+Abyom SpaceTech,Space,,https://www.abyom.com/careers,,no feed,,,"careers page asks to write in by email, no job list"
+Nabhdrishti Aerospace,Space,,https://www.nabhdrishti.com,,no feed,,,no careers page or hiring system found
+Aeroin SpaceTech,Space,,https://www.aeroin.space,,no feed,,,no careers page or hiring system found; aeroinspace.com does not answer
+Sarla Aviation,Aerospace (eVTOL),keka,sarlaaviation.keka.com,,added (step 22),4,GitHub,"step 22 keka reader; 0 in last 2 days; 1.0 s; Bangalore (1 'REMOTE, KA, India'), no filter"
+NewSpace Research & Technologies,Aerospace & defence,,https://newspace.co.in,,no feed,,,no careers page (404) or hiring system found
+Sisir Radar,Aerospace & defence,,https://www.sisirradar.com,,no feed,,,no careers page or hiring system found
+Hex20,Space,,https://www.hex20.com,,unreachable,,,site answers 522 (server down); retried once with browser headers (curl) in step 22: still no usable page
+Astrome,Space,workable,570068,,added (step 22),9,GitHub,"step 22 workable reader; account number from the embed code whr_embed(570068) on astrome.co/career; 0 in last 2 days; 1.2 s; all 9 in Bengaluru, no filter"
+SkyServe,Space,notion,skyservehq.notion.site,,no reader,,,jobs on a Notion page; no reader
+Exseed Space,Space,,https://www.satellize.com,,no feed,,,exseedspace.com redirects to satellize.com; no careers page or hiring system found
+Suhora Technologies,Space (Earth observation),,https://www.suhora.com/careers,,no feed,,,careers page is empty without JavaScript; no hiring system in its scripts
+Aule Space,Space,,https://www.aulespace.com,,no feed,,,no careers page or hiring system found
+Azista Industries,Space,,https://www.azista.com,,unreachable,,,site does not answer; retried once with browser headers (curl) in step 22: still no usable page
+Astra Microwave,Aerospace & defence,,https://www.astramwp.com,,no feed,,,no careers page or hiring system found
+Spacefields,Space,,https://www.spacefields.in,,unreachable,,,site does not answer
+Kalam Labs,Space,,https://www.kalamlabs.com,,unreachable,,,site does not answer
+ideaForge,Drones,webbtree,app.webbtree.com/company/ideaforge/jobs,,no reader,,,careers page links Webbtree; we have no reader for it
+Garuda Aerospace,Drones,,https://www.garudaaerospace.com/company/careers,,no feed,,,own JavaScript job list (the page itself says 'No results'); no hiring system found
+Asteria Aerospace,Drones,zoho,asteria.zohorecruit.com,,no feed,2,,"careers page 403; asteria.zohorecruit.com holds only 2 sample/test jobs (one in Biloxi, USA), not a real job list"
+Raphe mPhibr,Drones,,https://www.raphe.com/careers,,no open jobs,0,,Webflow job list shows 'No items found'; no hiring system
+Zuppa,Drones,,https://zuppa.io,,no feed,,,no careers page (404) or hiring system found
+Throttle Aerospace,Drones,,https://www.throttleaerospace.com,,no feed,,,no careers page or hiring system found
+Tonbo Imaging,Aerospace & defence,,https://tonboimaging.com/main/careers/india/,,no feed,,,WordPress page; no job links or hiring system
+Big Bang Boom Solutions,Aerospace & defence,,https://bigbangboom.co,,unreachable,,,domain not found (also tried bigbangboom.in)
+Skylark Drones,Drones,,https://skylarkdrones.com,,no feed,,,careers page 404; no hiring system found
+Marut Drones,Drones,,https://marutdrones.com/careers,,no feed,,,no hiring system in the page or its scripts
+TechEagle,Drones,,https://www.techeagle.in/careers,,no feed,,,applications through a Google Form
+IoTechWorld Avigation,Drones,,https://www.iotechworld.com/careers,,no feed,,,no hiring system in the page or its scripts
+Skye Air,Drones (delivery),,https://www.skyeair.tech/careers,,no feed,,,careers page loads from its own API; no supported hiring system
+Redwing Labs,Drones,,https://www.redwinglabs.in/careers,,no feed,,,no hiring system found
+Sagar Defence Engineering,Drones,,https://www.sagardefence.com/careers,,no feed,,,no hiring system in the page or its scripts
+Dhaksha Unmanned Systems,Drones,,https://www.dhaksha.com/careers,,no feed,,,no hiring system found
+BonV Aero,Drones,,https://bonvaero.com/company/careers/,,no feed,,,WordPress page; no hiring system found
+Blue J Aerospace,Aerospace (eVTOL),,https://www.bluejaerospace.com,,unreachable,,,site does not answer; retried once with browser headers (curl) in step 22: still no usable page
+Aerostrovilos,Aerospace,,https://www.aerostrovilos.com,,unreachable,,,domain now redirects to an unrelated (spam) site; not followed further
+Aereo (Aarav Unmanned Systems),Drones,,https://www.aereo.io,,unreachable,,,site does not answer
+Zen Technologies,Aerospace & defence,,https://www.zentechnologies.com/careers,,unreachable,,,"careers page answers 403 to Python; with curl a 'One moment, please' bot check page; retried step 22"
+Apollo Micro Systems,Aerospace & defence,,https://www.apollo-micro.com/careers.html,,no feed,,,openings written on the page; no hiring system
+Adani Defence & Aerospace,Aerospace & defence,,https://www.adanidefence.com/careers,,no feed,,,no hiring system found
+Kaynes Technology,Aerospace & defence,,https://www.kaynestechnology.co.in,,no feed,,,no careers link or hiring system found
+Air Works,Aerospace (MRO),,https://www.airworks.in,,unreachable,,,site does not answer; retried once with browser headers (curl) in step 22: still no usable page
+Kalyani Strategic Systems,Aerospace & defence,,https://www.kalyanistrategicsystems.com,,unreachable,,,site does not answer; retried once with browser headers (curl) in step 22: still no usable page
+Bharat Forge,Aerospace & defence,,https://www.bharatforge.com/careers,,no feed,,,careers page 404
+Tata Advanced Systems,Aerospace & defence,tcs chroma,chroma.tcsapps.com/webhcm/tslt/careers,,no reader,,,careers page links TCS Chroma (own HR portal); no reader (step 19: no feed)
+Dynamatic Technologies,Aerospace & defence,,http://www.dynamatics.com/career,,no feed,,,own page with an apply form; no hiring system
+Azad Engineering,Aerospace & defence,,https://azad.in/careers/,,no feed,,,WordPress page with an apply form; no hiring system
+Data Patterns,Aerospace & defence,,https://www.datapatternsindia.com/careers,,unreachable,,,careers page answers 403 to scripts; retried once with browser headers (curl) in step 22: still no usable page
+Paras Defence,Aerospace & defence,,https://www.parasdefence.com/careers,,unreachable,,,connection timed out; retried once with browser headers (curl) in step 22: still no usable page
+Alpha Design Technologies,Aerospace & defence,,https://www.adtl.co.in,,no feed,,,no careers link or hiring system found
+Centum Electronics,Aerospace & defence,,https://www.centumelectronics.com/careers,,unreachable,,,connection timed out; retried once with browser headers (curl) in step 22: still no usable page
+MTAR Technologies,Aerospace & defence,,https://www.mtar.in/careers,,unreachable,,,connection timed out; retried once with browser headers (curl) in step 22: still no usable page
+Mahindra Aerostructures,Aerospace,,https://www.mahindraaerospace.com,,unreachable,,,site answers 522; Mahindra group jobs already come through Mahindra (SuccessFactors jobs.mahindracareers.com)
+Cyient,Aerospace engineering,naukri,careers.cyient.com/cyient/,,no reader,,,career site hosted by Naukri (RMS); no reader (step 19: no feed)
+Axiscades,Aerospace engineering,,https://www.axiscades.com,,no feed,,,careers page 404; no hiring system found
+Aequs,Aerospace,webpage,https://www.aequs.com/careers/,heading:More Details$,added (step 22),1,GitHub,step 22: its own WordPress job list (WP Job Openings) read with the webpage 'heading:' option; 0.8 s; only the jobs Aequs also puts on its own site (its Darwinbox portal is blocked to scripts)
+Sasmos HET,Aerospace,,https://sasmos.com/join-our-team/open-positions/,,no feed,,,WordPress page without job links; no hiring system
+Mistral Solutions,Aerospace & defence,,https://mistralsolutions.com/career/careers-job-listings/,,no feed,,,"jobs are .docx files plus a Google Form; links not stable job links, so not the webpage reader"
+Airbus,Aerospace,workday,ag/wd3/Airbus,India,workday - later,290,,"1 Workday request: 290 results for 'India', mostly Bangalore; good candidate once there is Workday capacity"
+Curtiss-Wright,Aerospace & defence,workday,curtisswright/wd1/CW_External_Career_Site,India,workday - later,17,,1 Workday request: 17 results for 'India' (Pune)
+Woodward,Aerospace,workday,woodward/wd5/woodward,India,workday - later,,,careers page links Workday; not read (Workday answered 429 to one guess request; not pressed)
+Leonardo,Aerospace & defence,workday,leonardocompany/wd3/LeonardoCareerSite,India,not India,13,,"Workday; 13 results for 'India', all in Italy"
+Lockheed Martin,Aerospace & defence,eightfold,lockheedmartin.eightfold.ai/lockheedmartin.com,India,not India,0,,Eightfold reader works (140 jobs read without filter) but 0 jobs in India
+Safran,Aerospace,,https://www.safran-group.com/jobs,,unreachable,,,careers pages answer 403 to Python; with curl a Cloudflare 'Just a moment' challenge page (JavaScript needed); retried step 22
+Rolls-Royce,Aerospace,,https://careers.rolls-royce.com/en/jobs,,no feed,,,own (Investis) site; the TalentBrew-style search answers 403; no hiring system found in its scripts
+Collins Aerospace,Aerospace,phenom,careers.rtx.com/global/en,India,already tracked,,,same feed as RTX (tracked since step 19)
+Pratt & Whitney,Aerospace,phenom,careers.rtx.com/global/en,India,already tracked,,,same feed as RTX (tracked since step 19)
+Honeywell Aerospace,Aerospace,oraclecloud,ibqbjb.fa.ocs.oraclecloud.com/Honeywell,India,already tracked,,,same feed as Honeywell
+Eaton Aerospace,Aerospace,eightfold,eaton.eightfold.ai/eaton.com,India,already tracked,,,same feed as Eaton (step 19)
+Expleo,Aerospace engineering,oraclecloud,iacfgs.fa.ocs.oraclecloud.com/Expleo,India,already tracked,12,,already in migration_step7.sql (12 India jobs read; 12 s with check_feed.py)
+Embraer,Aerospace,breezy,embraer.breezy.hr,,blocked,,,Breezy HR: embraer.breezy.hr and its /json list answer 403 (CloudFront 'Request blocked') to scripts (step 22)
+Spirit AeroSystems,Aerospace,,https://www.spiritaero.com/careers/,,unreachable,,,site does not answer; retried once with browser headers (curl) in step 22: still no usable page
+Dassault Aviation,Aerospace,,https://www.dassault-aviation.com/en/group/careers/,,no feed,,,JavaScript-built page; no hiring system found
+Moog,Aerospace,,https://www.moog.com,,unreachable,,,site answers 403 to scripts; retried once with browser headers (curl) in step 22: still no usable page
+Parker Aerospace,Aerospace,,https://www.parker.com/us/en/careers.html,,unreachable,,,careers page answers 403 to scripts; retried once with browser headers (curl) in step 22: still no usable page
+GKN Aerospace,Aerospace,,https://www.gknaerospace.com/careers/,,unreachable,,,careers page answers 403 to scripts; retried once with browser headers (curl) in step 22: still no usable page
+Textron,Aerospace,taleo,textron.taleo.net,,no reader,,,careers site links Taleo; we have no reader for it
+Viasat,Space (satellite communications),,https://www.viasat.com/careers/,,unreachable,,,careers pages answer 403 / do not answer; retried once with browser headers (curl) in step 22: still no usable page
+Garmin,Aerospace (avionics),,https://www.garmin.com/en-US/careers/job-listings/,,no feed,,,JavaScript job list; no hiring system found in its scripts
+Akkodis,Aerospace engineering,,https://www.akkodis.com/en/careers,,no feed,,,no supported hiring system found
+Alten India,Aerospace engineering,,https://www.alten.in,,unreachable,,,site does not answer; retried once with browser headers (curl) in step 22: still no usable page
+Hughes Communications India,Space (satellite communications),,https://www.hughes.in/about-HCIPL/resources/careers,,no feed,,,no hiring system found
+Liebherr Aerospace,Aerospace,,https://www.liebherr.com/en-int/careers/careers-5370600,,no feed,,,own career portal; no supported hiring system found
+Saab,Aerospace & defence,,https://www.saab.com/career/job-opportunities,,no feed,,,own job page; no supported hiring system found
+Eutelsat OneWeb,Space (satellite communications),,https://www.eutelsat.com/group/careers,,no feed,,,no supported hiring system found

@@ -1,0 +1,30 @@
+company,sector,ats_type,slug,filter,result,jobs_seen,runs_on,note
+CropIn,Agriculture,keka,cropinhrms.keka.com,,added,0,GitHub,"step 19: no reader (Keka); host linked from cropin.com/career; the list works but had 0 open jobs on 22 Dec 2026; 0.9 s with check_feed.py"
+Exponent Energy,Automotive & EV,keka,exponentenergy.keka.com,,added,1,GitHub,"step 19: no reader (Keka); host linked from exponent.energy/careers; 1 job (Bengaluru); 0.8 s"
+Teachmint,Edtech,keka,teachmint.keka.com,,added,49,GitHub,"step 19: no reader (Keka); host linked from teachmint.com/careers; 0 in last 2 days; 1.0 s; all Indian places, 21 jobs without a location, so no filter"
+Glenmark,Pharma & biotech,darwinbox,,,blocked,,,"Darwinbox: the job API answers 403 to scripts (Cloudflare); tested on Pixxel and upGrad, same system, not tried per company"
+Ninjacart,Agriculture,darwinbox,,,blocked,,,"Darwinbox (or Freshteam): Darwinbox job API answers 403 to scripts; Freshteam not tried"
+Aarti Industries,Chemicals,darwinbox,,,blocked,,,Darwinbox: job API answers 403 to scripts (Cloudflare)
+Deepak Nitrite,Chemicals,darwinbox,,,blocked,,,Darwinbox: job API answers 403 to scripts (Cloudflare)
+Tata Chemicals,Chemicals,darwinbox,,,blocked,,,Darwinbox: job API answers 403 to scripts (Cloudflare)
+Unacademy,Edtech,darwinbox,,,blocked,,,Darwinbox: job API answers 403 to scripts (Cloudflare)
+upGrad,Edtech,darwinbox,upgrad.darwinbox.in,,blocked,,,Darwinbox: /ms/candidateapi/job/count answers 403 to scripts (tested)
+Haldiram,FMCG,darwinbox,,,blocked,,,Darwinbox: job API answers 403 to scripts (Cloudflare)
+Parle Agro,FMCG,darwinbox,,,blocked,,,Darwinbox: job API answers 403 to scripts (Cloudflare)
+AU Small Finance,Fintech & banking,darwinbox,,,blocked,,,Darwinbox: job API answers 403 to scripts (Cloudflare)
+Digit Insurance,Fintech & banking,darwinbox,,,blocked,,,Darwinbox: job API answers 403 to scripts (Cloudflare)
+HealthifyMe,Healthcare & medical devices,darwinbox,,,blocked,,,Darwinbox: job API answers 403 to scripts (Cloudflare)
+PharmEasy,Healthcare & medical devices,darwinbox,,,blocked,,,Darwinbox: job API answers 403 to scripts (Cloudflare)
+Bajaj Electricals,Manufacturing & industrial,darwinbox,,,blocked,,,Darwinbox: job API answers 403 to scripts (Cloudflare)
+Thermax,Manufacturing & industrial,darwinbox,,,blocked,,,Darwinbox: job API answers 403 to scripts (Cloudflare)
+Sai Life Sciences,Pharma & biotech,darwinbox,,,blocked,,,Darwinbox: job API answers 403 to scripts (Cloudflare)
+JSW,Manufacturing & industrial,turbohire,,,not re-tested,,,TurboHire: no reader; not part of step 22
+Britannia,FMCG,turbohire,,,not re-tested,,,TurboHire: no reader; not part of step 22
+Amara Raja,Automotive & EV,peoplestrong,,,not re-tested,,,PeopleStrong: no reader; not part of step 22
+Aditya Birla Capital,Fintech & banking,peoplestrong,,,not re-tested,,,PeopleStrong: no reader; not part of step 22
+RBL Bank,Fintech & banking,peoplestrong,,,not re-tested,,,PeopleStrong: no reader; not part of step 22
+Tata Capital,Fintech & banking,peoplestrong,,,not re-tested,,,PeopleStrong: no reader; not part of step 22
+Anthem Biosciences,Pharma & biotech,peoplestrong,,,not re-tested,,,PeopleStrong: no reader; not part of step 22
+TotalEnergies,Energy,avature,,,not re-tested,,,Avature: no reader; not part of step 22
+Aurobindo,Pharma & biotech,talentrecruit,,,not re-tested,,,TalentRecruit: no reader; not part of step 22
+PI Industries,Agriculture,successfactors,,,not re-tested,,,shared SuccessFactors host without its own RSS; not part of step 22
