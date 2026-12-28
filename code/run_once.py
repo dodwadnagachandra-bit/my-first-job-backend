@@ -3,7 +3,7 @@ import sys
 
 from watcher.checker import run_all
 from watcher.config import (load_ats_filters, load_company_filters, load_email_settings, load_push_settings,
-                            load_settings, load_workday_backup_minutes)
+                            load_psu_backup_minutes, load_settings, load_workday_backup_minutes)
 from watcher.email_alerts import queue_emails, send_due_emails
 from watcher.log_privacy import setup_logging
 from watcher.push import send_push
@@ -34,8 +34,10 @@ def run():
     only_ats, skip_ats = load_ats_filters()
     also_companies, skip_companies = load_company_filters()
     backup_minutes = load_workday_backup_minutes()
+    psu_backup_minutes = load_psu_backup_minutes()
     summary = run_all(repo, max_age_days=max_age_days, only_ats=only_ats, skip_ats=skip_ats,
-                      backup_minutes=backup_minutes, also_companies=also_companies, skip_companies=skip_companies)
+                      backup_minutes=backup_minutes, also_companies=also_companies, skip_companies=skip_companies,
+                      psu_backup_minutes=psu_backup_minutes)
     print(f"Looking at jobs posted in the last {max_age_days} days")
     if only_ats:
         print(f"Only these systems: {', '.join(sorted(only_ats))}")
@@ -50,7 +52,9 @@ def run():
               f"in the last {backup_minutes} min")
     if summary.get("skipped_recent_psu"):
         print(f"Left out {summary['skipped_recent_psu']} government (PSU) companies the Supabase checker checked "
-              f"in the last {backup_minutes} min")
+              f"in the last {psu_backup_minutes} min")
+    if summary.get("edge_only"):
+        print(f"Left out {summary['edge_only']} government (PSU) companies only Supabase can read")
     print(
         f"Checked {summary['checked']} companies, "
         f"{summary['failed']} failed, {len(summary['new_jobs'])} new jobs"
