@@ -229,6 +229,28 @@ JSON_LIST = json.dumps({"data": {"total": 5, "rows": [
     {"subject": "Recruitment of Nurses", "end": "", "docs": [{"path": "x"}], "closed": False},
     {"subject": 7}, {"subject": "Recruitment of Clerks", "issued": "2026-01-02", "file": "c.pdf", "closed": False}]}})
 JSON_HINT = "json:title=subject, last=end, date=issued, file=file, base=https://files.test/up/, page=https://psu.test/jobs, only=closed:false"
+# Links that stop at the dot, and undated copies of an old advertisement (NOW is 4 Dec 2026).
+SHOW_MORE = """<div><h3>Recruitment of Officer Trainees Advt No. 02/2026</h3>
+    <div><a href="files/Advt%2002_2026.">Detailed Advertisement</a> <a href="n6.">Notice-6 dated 01.09.2026</a></div>
+    <div class="more"><a href="files/Advt%2002_2026.pdf">Detailed Advertisement</a> Notice-1 dated 02.03.2026</div></div>"""
+SNIPPETS += [(html, None) for html in (
+    SHOW_MORE,
+    SHOW_MORE.replace("Advt%2002_2026.pdf", "X").replace("Advt%2002_2026.", "Advt%2002_2026.pdf").replace("X", "Advt%2002_2026."),
+    SHOW_MORE.replace("01.09.2026", "01.03.2026"),
+    # no real copy: listed alone, never instead of another document, not once that document is old
+    """<ul><li><a href="Advt_Clerk.">Recruitment of Clerks</a></li></ul>""",
+    """<ul><li><a href="Advt_Clerk_2026.">Recruitment of Clerks</a></li><li><a href="clerk.pdf">Recruitment of Clerks</a></li></ul>""",
+    """<ul><li><a href="Advt_Clerk_2026.">Recruitment of Clerks</a></li><li><a href="clerk_02.03.2026.pdf">Recruitment of Clerks</a></li></ul>""",
+    # the advertisement is old: its Hindi copy and the apply page are not new notices; a dated or better one is
+    """<div><h3>Engagement of Hindi Translators</h3><p><a href="Advt_02.03.2026.pdf">Advertisement</a></p>
+        <p><a href="hindi.pdf">Hindi Advertisement</a></p><p><a href="https://apply.test/">Apply online</a></p></div>""",
+    """<ul><li><a href="KP_08.pdf">Recruitment of Executives</a> dated 02.03.2026</li>
+        <li><a href="KP_29.pdf">Recruitment of Executives</a> dated 02.11.2026</li></ul>""",
+    """<ul><li><a href="iti-2.pdf">Engagement of ITI Apprentices for one year</a></li>
+        <li><a href="iti_02.03.2026.pdf">Engagement of ITI Apprentices for one year</a></li></ul>""",
+    """<ul><li><a href="old">Recruitment of Drivers</a> dated 02.03.2026</li><li><a href="advt.pdf">Recruitment of Drivers</a></li></ul>""",
+)]
+
 HINT_SNIPPETS = [  # (text, companies.fetch_filter): the options of psu_lists.py
     (ROWS, "box:tr ;; title:2 ;; link:no"), (ROWS, "box:tr ;; title:2+3"), (ROWS, "box:tr ;; title:2 ;; officer"),
     (ROWS, "box:tr ;; title:9"), (ROWS, "box:tr ;; title:2 ;; not:^accounts ;; first:1"),
@@ -560,6 +582,11 @@ def scenario_cases():
             {"fetched": [j(1, "2026-12-20"), j(2, "2026-12-20"), j(3)], "reads": []},
             {"fetched": [j(3)]},
             {"fetched": [j(1, "2026-12-30"), j(2), j(3)], "reads": []},
+        ]),
+        scenario("POWERGRID, 28 Dec 2026: broken links took the place of the .pdf ones; these come back quietly", [
+            {"fetched": [j("Advt 02.pdf"), j("Posts 2026.pdf"), j(3)], "reads": [["Diploma", None, False]] * 3},
+            {"fetched": [j("Advt 02."), j("Posts 2026."), j(3)], "reads": [["Diploma", None, False]] * 2},
+            {"fetched": [j("Advt 02.pdf"), j("Posts 2026.pdf"), j(3)], "reads": [["Diploma", None, False]] * 2},
         ]),
         scenario("a readable list without openings closes what we had; it is no first notice and no alert", [
             {"fetched": [j(psu.NO_NOTICES)]},
