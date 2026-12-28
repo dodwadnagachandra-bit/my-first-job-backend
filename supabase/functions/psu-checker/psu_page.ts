@@ -2,19 +2,19 @@
 // Input: the page's HTML. Output: Notice objects (id, title, link, last date if the page shows one).
 // Every rule, limit and quirk is the Python one, so both readers give each notice the same id and title.
 import { HtmlParser } from "./html_parser.ts";
-import { INDIA_OFFSET_MS, readLastDate } from "./psu_rules.ts";
-import { findAll, py, pyHead, pyInt, pyLen, pyLonger, pyRstrip, pySplit, pyStrip } from "./pyre.ts";
+import { DATE, indiaToday, parseDate, readLastDate } from "./psu_rules.ts";
+import { findAll, py, pyHead, pyInt, pyLen, pyLonger, pyRstrip, pySource, pySplit, pyStrip } from "./pyre.ts";
 import { hostname, type SplitResult, unquote, urljoin, urlsplit } from "./urls.ts";
 
 // Words that make a link or its heading a recruitment notice (the last line is the same words in Hindi).
-const NOTICE_WORDS = py(
+export const NOTICE_WORDS = py(
   String.raw`recruit|\badv[te]|advertisement|vacanc|engag(?:ement|e\b)|apprentic|trainee|walk[-\s]*in|notification|` +
     String.raw`\bposts?\b|application.{0,40}\binvit|invit.{0,40}\bapplication|apply for|fellowship|\bJRF\b|\bintern(?:ship)?s?\b|` +
     String.raw`भर्ती|विज्ञापन|प्रशिक्षु|नियुक्ति`,
   "i",
 );
 // Notices that are about something other than a new opening.
-const NOT_AN_OPENING = py(
+export const NOT_AN_OPENING = py(
   String.raw`\bresults?\b(?![\s-]*oriented)|admit\s*cards?|hall\s*ticket|call\s*letter|answer\s*keys?|response\s*sheet|` +
     String.raw`objection|score\s*card|short\s*-?\s*list|selection\s*(?:panel|list)|select(?:ed)?[-\s]*list|selected\s*candidate|` +
     String.raw`list\s+of\s+(?:\w+\s+){0,4}candidates|` +
@@ -24,21 +24,64 @@ const NOT_AN_OPENING = py(
     String.raw`schedules?\s+(?:of|for)\b|will\s+be\s+conducted|` +
     String.raw`(?:is|are|been)\s+scheduled|\bschedules?\s*$|` +
     String.raw`date\s+of\s+conduct|successfully\s+conducted|document\s+verification|information\s+handout|exam\s+date|` +
-    String.raw`\btenders?\b|\bRFP\b|\bbids?\b|quotation|expression\s+of\s+interest|empanel|\bretired\b|superannuated|` +
+    String.raw`\btenders?\b|\bRFP\b|\bbids?\b|quotation|expression\s+of\s+interest|empanel|\bretired\b(?!\W+(?:\w+\W+){0,4}?also\b)|superannuated|` +
     String.raw`recruitment\s+rules|selection\s+methodology|exam(?:ination)?\s+pattern|syllabus|counselling|allocation\s+of|` +
-    String.raw`unscrupulous|fraud|fake|caution|\bRTI\b|conduct\s+of|notice\s+regarding|\bsearch\s+committee|` +
+    String.raw`unscrupulous|fraud|fake|caution|\bRTI\b|conduct\s+of|notice\s+regarding(?!\s+(?:the\s+)?(?:(?:recruitment|engagement)\s+of|filling|walk)\b)|\bsearch\s+committee|` +
+    // 'Engagement of Advisor' is for retired officers, unless the same notice also wants other people
     String.raw`engag\w*\s+(?:of\s+)?(?:[\w().-]+\s+){0,7}?advis[eo]rs?\b(?!.*(?:young\s+prof|engineer|trainee|associate))|` +
     String.raw`-\s*interview\s+(?:\([^)]*\)\s*)?for\s+selection|^interview\s+for|interview\s+list|written\s+test\s+(?:for|against)|` +
-    String.raw`re-?\s*schedul|\blink\s+for|about\s*recruit|archiv|closure|\bstatus\b|^\W*notice[-_\s]*(?:no\W*)?\d|\">|` +
+    String.raw`re-?\s*schedul|\blink\s+for(?!\s+(?:\w+\s+){0,2}appl\w+\b.*\b(?:recruitment|engagement)\s+of\b)|about\s*recruit|archiv|closure(?!\s+date)|` +
+    String.raw`\bstatus\b(?!\W{1,3}open\b)|^\W*notice[-_\s]*(?:no\W*)?\d(?!.*\b(?:recruitment|engagement|filling\s+up)\b)|\">|` +
     String.raw`noti\w+\s+regarding\s+(?:adv|assess|exam|unfilled)|^online\s+interviews?\s+for|skip\s+to|career\s+service|` +
-    String.raw`portal\s+unavailable|pertaining\s+to|jurisdiction|` +
+    String.raw`portal\s+unavailable|pertaining\s+to(?!\s+(?:the\s+)?(?:(?:recruitment|engagement)\s+of|filling)\b)|jurisdiction|` +
+    // exams only for people who already work there, lists of names, exam dates, rules, and other things beside a notice
+    String.raw`\b[LG]DCE\b|limited\s+department|departmental\s+exam|final\s+scores?|rank\s*list|provisional\s+(?:\w+\s+)?(?:panel|list)|provisionally|` +
+    String.raw`\bamendments?\b|exam\w*\s+date|dates?\s+(?:of|for)\s+(?:\w+\s+){0,4}(?:exam\w*|test|interview)\b|recruitment\s+(?:regulations?|polic)|` +
+    String.raw`joining\s+(?:formalit|schedule)|pre-?\s*exam\w*\s+training|roll\s+n(?:o|umber)s?\b|\brefund|reject(?:ed|ion)|` +
+    String.raw`sample\s+question|mock\s+test|city\s+intimation|scrib(?:e|al)\b|instagram|shared\s+post|qualified\s+candidate|` +
+    String.raw`ineligible|candidates\s+(?:found\s+)?eligible|interview\s+venue|recruitment\s+(?:statistics|calendar)|` +
+    String.raw`withdrawal\s+of|withheld|count\s+of\s+applic|reservation\s+register|provisional\s+selection|pre-?\s*recruitment\s+train|` +
+    String.raw`online\s+exam\w*\s+notification|agreement\s+for|public\s+comments|^extension\s+letter|selection\s+process\s+scheduled|` +
+    String.raw`change\s+(?:of|in)\s+(?:\S+\s+){0,3}cent(?:er|re)|recruitment\s+schemes?$|` +
+    String.raw`applications?\b.{0,80}\bare\s+closed|n(?:umber|os?\.?)\s+of\s+applications|details\s+of\s+(?:online\s+)?applications|lapse\s+of|` +
+    String.raw`on\s+hold|(?:correction|modification)\s+window|steps\s+to\s+apply|\bbrochure\b(?!.*\b(?:recruitment|engagement)\s+of\b)|admission\s+notif|summer\s+school|` +
+    String.raw`\bph\.?\s?d\.?\s+(?:program|admission)|print\s+application|general\s+conditions|eligibility\s+criteria|` +
+    String.raw`notice\s+for\s+(?:cbt|written|interview)|social\s+media|interview\s+circular|skill\s+test\s+for\s+the\s+post|` +
+    String.raw`सूची|अनंतिम|रद्द|` +
     String.raw`नकली|अधिक\s+देखें|` +
     String.raw`कट\s*ऑफ|साक्षात्कार|परिणाम|प्रवेश\s*पत्र|शुद्धिपत्र`,
   "i",
 );
+// Openings only for people who already serve the government (deputation, absorption) ...
+const SERVING_ONLY = py(
+  String.raw`\bdeputation|\bforeign\s+service|composite\s+metho|\b(?:by|on|through|immediate)\s+(?:immediate\s+)?absorption|` +
+    String.raw`absorption\s+(?:basis|method)|absorption\s*/|/\s*absorption|प्रतिनियुक्ति`,
+  "i",
+);
+// ... unless the same notice also takes others ('Regular, Contractual & on Deputation')
+const ALSO_OPEN = py(
+  String.raw`direct\s+recruit|(?<!short[\s-]term[\s-])contract|\bregular\b(?!\s+(?:employee|officer|basis\s+from))`,
+  "i",
+);
+// The board of a company: chosen by the government (PESB), after decades of work.
+const BOARD_POST = py(
+  String.raw`\bPESB\b|\bschedule\w*\W{0,4}[A-D]\W{0,3}\s*CPSE|` +
+    String.raw`\b(?:posts?\s+(?:of|for)|selection\s+(?:of|for|to)|recruitment\s+of|appointment\s+of|advertis\w*\s+for)\s+(?:the\s+)?` +
+    String.raw`(?:post\s+of\s+)?(?:chair(?:man|person)|managing\s+director|CMD\b|MD\s*[,&])|` +
+    String.raw`(?:^|[-–:|]|\b(?:of|for))\s*(?:the\s+)?director\s*\((?:[^)]*\W)?(?:financ|human|HR\b|personnel|technical|operation|project|` +
+    String.raw`market|commercial|production|infrastructure|maintenance|mining|planning|business|corporate|power|technology|engineering|` +
+    String.raw`refiner|exploration|onshore|offshore|field|distribution|rolling|systems)`,
+  "i",
+);
+// 'Director (Finance), Manager (HR) and Assistant Officers' has something for others too
+const BOARD_AND_MORE = py(
+  String.raw`(?:,|/|&|\band\b)\s*(?:\w+\s+){0,3}(?:managers?|officers?|trainees?|assistants?|apprentices?|executives?|` +
+    String.raw`engineers?(?!\s*(?:limited|ltd|\(?india)))\b`,
+  "i",
+);
 const UPDATE = py(String.raw`exten(?:sion|ded)|revised`, "i");
 // Documents that sit beside a notice but are not the notice itself.
-const EXTRA_DOCUMENT = py(
+export const EXTRA_DOCUMENT = py(
   String.raw`annex|certificate|format(?!ion)|(?<![a-z])forms?(?![a-z])|vacancyform|proforma|\bfaqs?\b|frequently\s+asked|instruction|` +
     String.raw`user\s*manual|how\s+to\s+apply|challan|list\s+of\s+documents|break[-\s]*up|equivalence|press[-\s]*note|` +
     String.raw`compassionate|pre-?\s*registration|pay\s*scale|questionnaire|undertaking|check\s*list`,
@@ -48,7 +91,7 @@ const APPLY_LINK = py(String.raw`apply|log\s*in|register|registration`, "i");
 const ADVERT_LINK = py(String.raw`adv[te]|advertisement|notification|notice|detail`, "i");
 const SHORT_ADVERT = py(String.raw`short|brief|employment\s*news|newspaper`, "i");
 const HINDI = py(String.raw`hindi|हिंदी|हिन्दी|[-_]hin?(?=[-_.\d]|$)`, "i");
-const DEVANAGARI = py(String.raw`[ऀ-ॿ]`);
+export const DEVANAGARI = py(String.raw`[ऀ-ॿ]`);
 const INVISIBLE = py(String.raw`[\0\u200b\u2060\ufeff]`, "g");
 
 // Text that says nothing about the job: file sizes, reference numbers, 'click here', 'English', dates, ...
@@ -56,6 +99,27 @@ const FILE_NOTE = py(
   String.raw`[\[(][^\[\]()]*\b(?:[kmg]i?b|pdf|docx?|bytes|content is in hindi|content in hindi)\b[^\[\]()]*[\])]` +
     String.raw`|\bpdf\s*-\s*[\d.]+\s*[km]b`,
   "ig",
+);
+// What pages say about the link itself: '(opens in a new tab)', names of icons.
+const PAGE_NOTE = py(
+  String.raw`\(?\b(?:(?:pdf\s+)?file\s+that\s+)?opens?\s+in\s+(?:a\s+)?new\s+(?:tab|window)\)?|\bopen_in_new\b|\bvisibility\s+view\s*:?|-?\s*\bpdf\s+size\W*$`,
+  "ig",
+);
+// '=> ', arrows, pictures, a label or the first line of a table of dates
+const LEADING_MARK = py(
+  String.raw`^(?:(?:[=>\s]|[\u2190-\u2bff]|[\u{1f000}-\u{1faff}])+|recruitment\s+of\s*:\s*|` +
+    String.raw`commencement\s+of\s+on-?line\s+registration\s+(?:of\s+applications?\s+)?(?:by\s+candidates\s+)?for\s+(?:the\s+post\s+of\s+)?|` +
+    String.raw`notification\s+pdf\s+for\s+)+|\s*(?:\.pdf|(?<!\d)[\d.]+\s?[km]b)$`,
+  "ig",
+);
+const FILE_NAME = py(String.raw`^\S+\.(?:pdf|docx?)\Z`, "i");
+const TABLE_HEAD = py(
+  String.raw`^(?:s(?:r|l|erial)?\W*no|notice\s+no)\b(?=.*\b(?:date|name|download|post|title)\b)`,
+  "i",
+);
+const HINDI_HALF = py(
+  String.raw`^.*[\u0900-\u097f][^A-Za-z\u0900-\u097f]*(?=[A-Za-z][^\u0900-\u097f]{19,}$)`,
+  "",
 );
 const EMPTY_WORDS_PY = String.raw`\S*[/:]\S*\d\S*|\b(?:click|here|to|the|for|of|and|in|on|a|view|read|more|download|opens?|new|window|tab|link|` +
   String.raw`pdf|docx?|file|` +
@@ -66,7 +130,7 @@ const EMPTY_WORDS_PY = String.raw`\S*[/:]\S*\d\S*|\b(?:click|here|to|the|for|of|
   String.raw`january|february|march|april|may|june|july|august|september|october|november|december|` +
   String.raw`jan|feb|mar|apr|jun|jul|aug|sept?|oct|nov|dec)\b|`;
 // Python's last part [\d\W_]+ (digits, non-word letters, '_') = everything except letters and non-decimal numbers.
-const EMPTY_WORDS = new RegExp(py(EMPTY_WORDS_PY, "i").source + String.raw`[^\p{L}\p{Nl}\p{No}]+`, "giu");
+const EMPTY_WORDS = new RegExp(pySource(EMPTY_WORDS_PY) + String.raw`[^\p{L}\p{Nl}\p{No}]+`, "giu");
 const TITLE_END = py(
   String.raw`\s*(?:Read More|View More|:?\s*Click here(?: to (?:view|download|apply))?|to download form)[\s.]*$`,
   "ig",
@@ -78,12 +142,22 @@ const HAS_YEAR = py(YEAR_PY);
 const SHORT_YEAR = py(String.raw`(?<![\d.])\d{1,2}[./-]\d{1,2}[./-](\d\d)(?!\d)`, "g"); // 25.2.22
 // A link to a part of the site ('Central Recruitment', 'About Recruitment'), not to one notice.
 const SECTION_NAME = py(
-  String.raw`^(?:(?!\b(?:of|for)\b)\D)*\b(?:recruitments?|vacanc(?:y|ies)|opportunities|training)$`,
+  String.raw`^(?:internships?|recruitment\s+details?|documents?|advertisements?\W+circulars?|short\s+description|sub\s+title|alerts?)$|` +
+    String.raw`^(?:(?!\b(?:of|for)\b)\D)*\b(?:recruitments?|vacanc(?:y|ies)|opportunities|training)$`,
   "i",
 );
+const FINANCIAL_YEAR = py(String.raw`(?<!\d)(20[0-4]\d)\s?[-–/]\s?(?:20)?(\d\d)(?!\d)`, "g"); // 2026-27
+// a last date further ahead is probably read wrongly, so it does not prove that a notice is open
+const OPEN_DAYS_AHEAD = 120;
+export const FULL_DATE = py(DATE, "ig");
+// /2025-11/ or /2025/11/: when the file was put there
+const UPLOAD_FOLDER = py(String.raw`/20[0-4]\d[-/](?:0?[1-9]|1[0-2])/`);
+export const OLD_AFTER_DAYS = 240;
 const PAGE_BUTTON = py(String.raw`(?:^|&)(?:page|order|sort|lang)=`, "i");
 const WHOLE_CARD = py(String.raw`closing date|last updated`, "i"); // text of a complete notice, not a title
 const OLD_FOLDER = py(String.raw`/[^/]*(?:archive|-old)[^/]*/`, "i");
+// changes, the document does not
+const VERSION_PART = py(String.raw`(?<=\.pdf)\?v=[\d.]+$|[?&]t=\d{12,14}(?=&|$)`, "ig");
 export const SESSION_LINK = py(String.raw`[?&;](?:token|sid|jsessionid|session\w*)=`, "i");
 const ADVT_NUMBER = py(String.raw`\badv(?:ertisemen)?t[.\s]*(?:no[-.:\s]*)?([a-z0-9][\w./()-]*\d)`, "i");
 const NOT_WORD_RUN = py(String.raw`\W+`, "g");
@@ -108,11 +182,12 @@ export interface Notice {
   title: string;
   url: string;
   last_date: string | null; // 'YYYY-MM-DD' when the page shows it, '' when the page is unclear about it
+  has_document: boolean; // false: the page has no link for this notice, so there is nothing to open
 }
 
 let nodeCount = 0;
 
-class Node {
+export class Node {
   readonly id = ++nodeCount; // Python's id(row)
   children: (string | Node)[] = []; // text pieces and nodes, in page order
   texts: Partial<Record<"true" | "false", string>> = {}; // answers of text(), asked about the same node many times
@@ -178,19 +253,19 @@ class TreeBuilder {
   }
 }
 
-function read(html: string): TreeBuilder {
+export function read(html: string): TreeBuilder {
   const builder = new TreeBuilder();
   new HtmlParser(builder).feed(pyHead(html, MAX_PAGE_LETTERS));
   return builder;
 }
 
-function isDocumentLink(node: Node): boolean {
+export function isDocumentLink(node: Node): boolean {
   const href = pyStrip(node.attrs["href"] ?? "").toLowerCase();
   return node.tag === "a" && !!href && !href.startsWith("#") && !href.startsWith("javascript:");
 }
 
 /** All the text inside a node. skipLinks leaves out the text of links that lead somewhere. */
-function text(node: Node, skipLinks = false): string {
+export function text(node: Node, skipLinks = false): string {
   const key = skipLinks ? "true" : "false";
   const known = node.texts[key];
   if (known !== undefined) return known;
@@ -209,15 +284,17 @@ function text(node: Node, skipLinks = false): string {
   return result;
 }
 
-function squeeze(value: string): string {
+export function squeeze(value: string): string {
   return pySplit(value.replace(INVISIBLE, "")).join(" ");
 }
 
-function cleanTitle(value: string): string {
-  let title = squeeze(value.replace(FILE_NOTE, " "));
+export function cleanTitle(value: string): string {
+  let title = squeeze(value.replace(FILE_NOTE, " ").replace(PAGE_NOTE, " "));
   title = title.replace(TITLE_END, "");
   title = title.replace(LANGUAGE_END, ""); // 'ITI Fitter-English'
-  title = pyStrip(title, " -–|:*•/,");
+  // 'रिक्ति ... / Vacancy for the post of ...': the English half is enough
+  if (DEVANAGARI.test(title)) title = title.replace(HINDI_HALF, "");
+  title = pyStrip(pyStrip(title, " -–—|:*•/,").replace(LEADING_MARK, ""), " -–—|:*•/,");
   return !pyLonger(title, MAX_TITLE) ? title : pyRstrip(pyHead(title, MAX_TITLE - 3)) + "...";
 }
 
@@ -229,8 +306,8 @@ function isDescriptive(value: string): boolean {
   if (known !== undefined) return known;
   let answer: boolean;
   if (pyLonger(value, MAX_TEXT_AROUND * 3) ||
-    value.endsWith("\u2026") || value.endsWith("...")) {
-    answer = false; // a whole section, or a title cut short
+    value.endsWith("\u2026") || value.endsWith("...") || FILE_NAME.test(value)) {
+    answer = false; // a whole section, a title cut short, or only a file name
   } else {
     answer = pyLen(value.replace(FILE_NOTE, " ").replace(EMPTY_WORDS, "")) >= 5;
   }
@@ -251,12 +328,12 @@ function inMenu(start: Node): boolean {
   return false;
 }
 
-function cells(row: Node): Node[] {
+export function cells(row: Node): Node[] {
   return row.children.filter((c): c is Node => typeof c !== "string" && (c.tag === "td" || c.tag === "th"));
 }
 
 /** A table row as 'Column name: value' text, so 'Last Date' in the table's first row explains the date below it. */
-function rowText(row: Node): string {
+export function rowText(row: Node): string {
   let table = row.parent;
   while (table !== null && table.tag !== "table") table = table.parent;
   let names: string[] = [];
@@ -335,7 +412,7 @@ function surroundings(link: Node): string {
 }
 
 /** Higher = more likely the full notice in English. Used when one opening has several documents. */
-function documentScore(ownText: string, aboutLink: string, isPdf: boolean): number {
+export function documentScore(ownText: string, aboutLink: string, isPdf: boolean): number {
   let score = 0;
   if (HINDI.test(aboutLink) || DEVANAGARI.test(ownText)) score -= 4;
   if (APPLY_LINK.test(ownText)) score -= 2;
@@ -345,7 +422,7 @@ function documentScore(ownText: string, aboutLink: string, isPdf: boolean): numb
 }
 
 /** [full address, its parts, text of the link + file name] or null when it is not a normal web link. */
-function linkParts(link: Node, pageUrl: string): [string, SplitResult, string] | null {
+export function linkParts(link: Node, pageUrl: string): [string, SplitResult, string] | null {
   let url: string;
   let parts: SplitResult;
   try {
@@ -394,25 +471,88 @@ function years(value: string): number[] {
   ];
 }
 
+/** 'YYYY-MM-DD' so many days earlier. */
+function daysBefore(day: string, days: number): string {
+  return new Date(Date.parse(day) - days * 86_400_000).toISOString().slice(0, 10);
+}
+
+/** True for a notice only for serving government staff, or for a seat on a company's board. */
+export function notForUs(title: string): boolean {
+  return (SERVING_ONLY.test(title) && !ALSO_OPEN.test(title)) || (BOARD_POST.test(title) && !BOARD_AND_MORE.test(title));
+}
+
+/** [the second years of '2026-27', '2026-2027', ..., the text without them] */
+function financialYears(value: string): [number[], string] {
+  const ends: number[] = [];
+  let rest = "";
+  let from = 0;
+  for (const m of findAll(FINANCIAL_YEAR, value)) {
+    const end = pyInt(m[1]) + 1;
+    if (end % 100 !== pyInt(m[2])) continue; // '2025-11' is a month
+    ends.push(end);
+    rest += value.slice(from, m.index) + " ";
+    from = m.index + m[0].length;
+  }
+  return [ends, rest + value.slice(from)];
+}
+
+/**
+ * True when a notice clearly shows an old year or date and nothing newer (Python: is_old, with the rules explained).
+ * around = the text and address near it. A last date that has not passed wins, unless it is too far ahead to be true.
+ */
+export function isOld(title: string, around: string, now: Date, lastDate: string | null = null, days = OLD_AFTER_DAYS): boolean {
+  const today = indiaToday(now);
+  if (lastDate && today <= lastDate && lastDate <= daysBefore(today, -OPEN_DAYS_AHEAD)) return false;
+  const thisYear = Number(today.slice(0, 4));
+  const all = `${title} ${around}`;
+  const [ends, rest] = financialYears(all);
+  const plain = years(rest);
+  const [titleEnds, titleRest] = financialYears(title);
+  let named = [...titleEnds, ...years(titleRest)];
+  if (named.length === 0) named = [...ends, ...plain];
+  if (named.length === 0) return false;
+  if (Math.max(...named) < thisYear - 1) return true;
+  if (lastDate) return false;
+  const newest = Math.max(...ends, ...plain);
+  if (newest < thisYear && Number(today.slice(5, 7)) > 3) return true;
+  if (Math.max(0, ...ends) === newest && Math.max(0, ...plain) < newest && today > `${newest}-09-30`) return true;
+  const dates = findAll(FULL_DATE, all).map((m) => parseDate(m[0])).filter((d): d is string => d !== null);
+  if (dates.length === 0) return false;
+  const latest = dates.reduce((a, b) => (b > a ? b : a));
+  return newest <= Number(latest.slice(0, 4)) && latest < daysBefore(today, days);
+}
+
+/** The address without the part that only says when the file was put there ('?t=1797933817281', 'x.pdf?v=1.4'). */
+export function documentId(url: string): string {
+  const short = url.replace(VERSION_PART, "");
+  return short === url || short.includes("?") ? short : short.replace("&", "?");
+}
+
 /** The link is the id, except when the site makes a new link on every visit (NTPC): then the advert number. */
 function noticeId(url: string, title: string, pageUrl: string): string {
-  if (!SESSION_LINK.test(url)) return url;
+  return SESSION_LINK.test(url) ? titleId(title, pageUrl) : documentId(url);
+}
+
+export function titleId(title: string, pageUrl: string): string {
   const number = ADVT_NUMBER.exec(title);
   const name = number ? number[1] : title;
   return `${pageUrl}#${pyHead(pyStrip(name.toLowerCase().replace(ID_UNSAFE, "-"), "-"), 150)}`;
 }
 
-/** India's current year (Python: datetime.now(INDIA_TIME).year). */
-function indiaYear(now: Date): number {
-  return new Date(now.getTime() + INDIA_OFFSET_MS).getUTCFullYear();
+/** Hindi titles only when the page has no English ones. */
+export function keepOneLanguage(notices: Iterable<Notice>): Notice[] {
+  const found = [...notices];
+  const english = found.filter((n) => !DEVANAGARI.test(n.title));
+  return english.length > 0 ? english : found;
 }
 
 /**
  * The recruitment notices on a page, one per opening, in page order.
- * year: the current year (Python: the year of `now` when the tests give one, else India's year).
+ * titleIds: the site makes new links at every visit, so the title is the id (option id:title in psu_lists.ts).
+ * leftOut: a list that gets the titles of old notices, results and other things that are not openings.
  */
-export function findNotices(html: string, pageUrl: string, fetchFilter: string | null = null, year?: number): Notice[] {
-  const thisYear = year ?? indiaYear(new Date());
+export function findNotices(html: string, pageUrl: string, fetchFilter: string | null = null, now: Date = new Date(),
+  titleIds = false, leftOut: string[] = []): Notice[] {
   const wanted = fetchFilter ? py(fetchFilter, "i") : null;
   const pageKey = pageUrl.split("#")[0].replace(/\/+$/, "");
   const pagePath = urlsplit(pageUrl).path;
@@ -434,16 +574,27 @@ export function findNotices(html: string, pageUrl: string, fetchFilter: string |
     if (inMenu(link) && !(isNamed && HAS_YEAR.test(ownText))) continue; // menus hold mostly site links; a notice there names its year
     const [around, row] = isNamed ? ["", null] : titleAround(link);
     const title = cleanTitle(isNamed ? ownText : around);
-    if (!title || NOT_AN_OPENING.test(title) || SECTION_NAME.test(title)) continue;
+    if (!title || SECTION_NAME.test(title) || TABLE_HEAD.test(title)) continue;
+    if (NOT_AN_OPENING.test(title) || notForUs(title)) {
+      leftOut.push(title);
+      continue;
+    }
     if (!NOTICE_WORDS.test(`${title} ${isNamed || isPdf ? aboutLink : ownText}`)) continue;
-    if (wanted && !wanted.test(title)) continue;
+    if (wanted && !wanted.test(title)) {
+      leftOut.push(title);
+      continue;
+    }
     const nearby = surroundings(link);
-    let foundYears = years(title);
-    if (foundYears.length === 0) foundYears = years(`${aboutLink} ${nearby}`);
-    if (foundYears.length > 0 && Math.max(...foundYears) < thisYear - 1) continue;
+    const lastDate = readLastDate(nearby);
+    const folder = UPLOAD_FOLDER.exec(parts.path);
+    if (isOld(title, `${aboutLink} ${nearby} ${folder ? folder[0] : ""}`, now, lastDate)) {
+      leftOut.push(title);
+      continue;
+    }
 
     const score = documentScore(ownText, aboutLink, isPdf);
-    const notice: Notice = { external_id: noticeId(url, title, pageUrl), title, url, last_date: readLastDate(nearby) };
+    const id = titleIds ? titleId(title, pageUrl) : noticeId(url, title, pageUrl);
+    const notice: Notice = { external_id: id, title, url, last_date: lastDate, has_document: true };
     // Two table rows with the same words are two notices (BARC); elsewhere the same title is the same notice.
     const key = `${title.toLowerCase().replace(NOT_WORD_RUN, "")}\u0000${row !== null ? row.id : ""}`;
     const known = best.get(key);
@@ -464,7 +615,5 @@ export function findNotices(html: string, pageUrl: string, fetchFilter: string |
     }
     notices.set(notice.external_id, notice);
   }
-  const all = [...notices.values()];
-  const english = all.filter((n) => !DEVANAGARI.test(n.title));
-  return english.length > 0 ? english : all; // Hindi titles only when the page has no English ones
+  return keepOneLanguage(notices.values());
 }

@@ -14,17 +14,83 @@ const NOT_BOUNDARY = `(?:(?<=[${WORD}])(?=[${WORD}])|(?<![${WORD}])(?![${WORD}])
 const SYNTAX = new Set([..."^$\\.*+?()[]{}|/"]);
 const QUANTIFIER = /^\{\d*(?:,\d*)?\}/;
 
+// Which letters a text has decides which version of a pattern reads it. The matches are the same; the difference is
+// computing time, which limits a call of the Edge Function: every \b holds four tables of all the world's letters in
+// the "all" version, so compiling the long patterns took about half a second in every call.
+//   ascii: no letters or numbers outside ASCII (nearly every title);
+//   hindi: ASCII and Devanagari ones only (the bilingual notices);
+//   folded: also others (one 'â' in a page is enough). No pattern names such a letter, so each is read as one and the
+//           same Devanagari letter, a digit as the Devanagari digit of the same value; the matches are cut out of the
+//           real text;
+//   all: letters that take two places, or that equal an ASCII letter when the case is ignored.
+type Letters = "ascii" | "hindi" | "folded" | "all";
+const HINDI_WORD = String.raw`A-Za-z0-9_\u0904-\u0939\u093d\u0950\u0958-\u0961\u0966-\u096f\u0971-\u097f`;
+const HINDI_BOUNDARY = `(?:(?<=[${HINDI_WORD}])(?![${HINDI_WORD}])|(?<![${HINDI_WORD}])(?=[${HINDI_WORD}]))`;
+// deno-lint-ignore no-control-regex -- everything outside ASCII, on purpose
+const BEYOND_ASCII = /(?![\x00-\x7f])[\p{L}\p{N}]/u;
+// deno-lint-ignore no-control-regex
+const BEYOND_HINDI = /(?![\x00-\x7f\u0900-\u097f])[\p{L}\p{N}]/gu;
+const NOT_FOLDED = /[\u0130\u0131\u017f\u212a]|(?=[\u{10000}-\u{10ffff}])[\p{L}\p{N}]/u;
+const ANY_LETTER = "\u0904"; // in none of the patterns
+let lastText = "";
+let lastLetters: Letters = "ascii";
+let lastFolded = "";
+
+function fold(text: string): string {
+  return text.replace(BEYOND_HINDI, (ch) => DIGIT.test(ch) ? String.fromCharCode(0x966 + digitValue(ch)) : ANY_LETTER);
+}
+
+function lettersOf(text: string): Letters {
+  if (text !== lastText) { // the same text is mostly read by many patterns in a row
+    lastLetters = !BEYOND_ASCII.test(text) ? "ascii" : text.search(BEYOND_HINDI) < 0 ? "hindi" : NOT_FOLDED.test(text) ? "all" : "folded";
+    lastFolded = lastLetters === "folded" ? fold(text) : "";
+    lastText = text;
+  }
+  return lastLetters;
+}
+
+/** A Python pattern with its versions for the kinds of text above, each made when it is first needed. */
+class PyRegExp extends RegExp {
+  private versions: Partial<Record<Letters, RegExp>> = {};
+
+  constructor(private pattern: string, private dotAllMode: boolean, jsFlags: string) {
+    super(translate(pattern, dotAllMode, "ascii"), jsFlags);
+  }
+
+  // test(), replace() and search() all go through exec(); findAll() and matchAt() below too.
+  override exec(text: string): RegExpExecArray | null {
+    const letters = lettersOf(text);
+    const folded = letters === "folded";
+    const version = this.versions[letters] ??= new RegExp(
+      translate(this.pattern, this.dotAllMode, folded ? "hindi" : letters), this.flags + (folded ? "d" : ""));
+    version.lastIndex = this.lastIndex;
+    const found = version.exec(folded ? lastFolded : text);
+    this.lastIndex = version.lastIndex;
+    if (found && folded) {
+      found.indices!.forEach((place, i) => {
+        if (place) found[i] = text.slice(...place);
+      });
+      found.input = text;
+    }
+    return found;
+  }
+}
+
 /**
  * Translates a Python regular expression into an equivalent JavaScript one ('u' mode).
  * flags: Python flags 'i' (IGNORECASE) and 's' (DOTALL), plus JavaScript's 'g' and 'y' when needed.
  */
 export function py(pattern: string, flags = ""): RegExp {
-  const dotAll = flags.includes("s");
   const jsFlags = "u" + [...flags].filter((f) => "igy".includes(f)).join("");
-  return new RegExp(translate(pattern, dotAll), jsFlags);
+  return new PyRegExp(pattern, flags.includes("s"), jsFlags);
 }
 
-function translate(p: string, dotAll: boolean): string {
+/** The JavaScript source of a Python pattern that knows the letters of every language. */
+export function pySource(pattern: string, dotAll = false): string {
+  return translate(pattern, dotAll, "all");
+}
+
+function translate(p: string, dotAll: boolean, letters: Letters): string {
   let out = "";
   let inClass = false;
   let classFirst = false; // just after '[' or '[^': a ']' here is a literal
@@ -33,7 +99,7 @@ function translate(p: string, dotAll: boolean): string {
     if (c === "\\") {
       const n = p[++i];
       if (n === undefined) throw new Error(`bad pattern (ends with \\): ${p}`);
-      out += inClass ? classEscape(n, p) : escape(n);
+      out += inClass ? classEscape(n, p, letters) : escape(n, letters);
       classFirst = false;
       continue;
     }
@@ -74,7 +140,15 @@ function translate(p: string, dotAll: boolean): string {
   return out;
 }
 
-function escape(n: string): string {
+function escape(n: string, letters: Letters): string {
+  if (letters === "ascii" && "wWdDbB".includes(n)) return "\\" + n;
+  if (letters === "hindi") {
+    if (n === "w") return `[${HINDI_WORD}]`;
+    if (n === "W") return `[^${HINDI_WORD}]`;
+    if (n === "d") return String.raw`[0-9\u0966-\u096f]`;
+    if (n === "D") return String.raw`[^0-9\u0966-\u096f]`;
+    if (n === "b") return HINDI_BOUNDARY;
+  }
   switch (n) {
     case "w":
       return `[${WORD}]`;
@@ -104,7 +178,10 @@ function escape(n: string): string {
   return n; // \- \' \" \  ... are plain letters
 }
 
-function classEscape(n: string, p: string): string {
+function classEscape(n: string, p: string, letters: Letters): string {
+  if (letters === "ascii" && "wd".includes(n)) return "\\" + n;
+  if (letters === "hindi" && n === "w") return HINDI_WORD;
+  if (letters === "hindi" && n === "d") return String.raw`0-9\u0966-\u096f`;
   switch (n) {
     case "w":
       return WORD;
@@ -211,5 +288,10 @@ export function matchAt(pattern: RegExp, text: string, pos: number): RegExpExecA
 /** Python's pattern.finditer(text) (pattern must have the 'g' flag). */
 export function findAll(pattern: RegExp, text: string): RegExpExecArray[] {
   pattern.lastIndex = 0;
-  return [...text.matchAll(pattern)];
+  const found: RegExpExecArray[] = [];
+  for (let match = pattern.exec(text); match !== null; match = pattern.exec(text)) {
+    found.push(match);
+    if (match[0] === "") pattern.lastIndex += 1; // none of the patterns used here matches nothing at all
+  }
+  return found;
 }

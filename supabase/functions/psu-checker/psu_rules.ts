@@ -11,7 +11,7 @@ const MONTHS: Record<string, number> = {
 const MONTH = String.raw`(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|` +
   String.raw`oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)`;
 const YEAR = String.raw`(?:20\d\d|(?:2[4-9]|3\d)(?!\s?:))(?!\d)`;
-const DATE = String.raw`(?:(?<!\d)\d{4}-\d{1,2}-\d{1,2}(?!\d)` +
+export const DATE = String.raw`(?:(?<!\d)\d{4}-\d{1,2}-\d{1,2}(?!\d)` +
   String.raw`|(?<!\d)\d{1,2}\s?[./-]\s?\d{1,2}\s?[./-]\s?${YEAR}` +
   String.raw`|(?<!\d)\d{1,2}\s?(?:st|nd|rd|th)?[\s.,/-]{0,3}(?:of\s+)?${MONTH}[\s.,/'-]{0,3}${YEAR}` +
   String.raw`|\b${MONTH}\.?\s+\d{1,2}(?:st|nd|rd|th)?,?\s+20\d\d(?!\d))`;
@@ -48,7 +48,7 @@ const NOT_APPLYING = py(
   String.raw`\bfees?\b|remit|contract|tenure|training|engagement|appointment|period|term\b|validity|service|relax|facilit`,
   "i",
 );
-const SENTENCE_END = py(String.raw`[.;|]\s`);
+const SENTENCE_END = py(String.raw`[.;|]\s`, "g");
 const NUMBER = py(String.raw`\d+`, "g");
 const MONTH_RE = py(MONTH, "i");
 
@@ -115,8 +115,8 @@ export function parseDate(text: string): string | null {
 }
 
 function lastPiece(text: string): string {
-  const pieces = text.split(SENTENCE_END);
-  return pieces[pieces.length - 1];
+  const end = findAll(SENTENCE_END, text).at(-1);
+  return end ? text.slice(end.index + end[0].length) : text;
 }
 
 /** (the new last dates after an extension, true when an extension is mentioned without a clear new date) */

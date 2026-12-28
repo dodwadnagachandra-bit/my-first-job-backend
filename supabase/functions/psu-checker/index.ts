@@ -1,5 +1,5 @@
 // Edge Function `psu-checker`: checks the government companies' notice pages (ats_type 'psu') from Supabase, 24/7.
-// Started every 5 minutes by pg_cron (database/migration_step17_psu_edge.sql) with the secret header
+// Started every 2 minutes by pg_cron (database/migration_step25_more_psus.sql) with the secret header
 // x-checker-secret; deploy it with JWT verification OFF (the secret header is the protection).
 // Each call checks the most overdue companies within a time and computing budget and answers with a JSON summary.
 // It never sends emails or push alerts: notices to announce are stored with notified_at = NULL and the next Python

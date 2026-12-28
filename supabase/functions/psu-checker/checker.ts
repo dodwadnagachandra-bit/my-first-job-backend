@@ -5,45 +5,49 @@
 //
 // Budgets. Supabase stops a call that uses about 2 s of CPU (computing time; waiting for sites does not count) or
 // 150 s in total. Reading pages and PDFs is the only heavy computing here, so it is measured (CpuMeter):
-// * a new company is started only while less than COMPANY_START_CPU_MS is used and START_LIMIT_MS has not passed
-//   (the first page of a call costs more, ~0.25-0.55 s, while the code warms up; later pages 2-140 ms);
-// * a notice is opened only while NOTICE_RESERVE_MS of the CPU_BUDGET_MS is left (always at least one per call,
-//   so a big backlog still moves on) and there is time before FETCH_DEADLINE_MS;
+// * a new company is started only while less than COMPANY_START_CPU_MS is used and START_LIMIT_MS has not passed;
+// * a notice is opened only while NOTICE_RESERVE_MS of the CPU_BUDGET_MS is left and there is time before
+//   FETCH_DEADLINE_MS. The first notice of a call may go up to CPU_CEILING_MS; when the pages of the companies before
+//   already used too much for that, it is put off and its company comes first in the next call. The first company of a
+//   call can always open one notice, so a big backlog still moves on (a PDF that does not fit even then is "heavy");
 // * a PDF bigger than HEAVY_PDF_BYTES (8 MiB) is not opened at all (pdf.js reads the whole file before any time
 //   check, so a 15 MB notice could use up the call's CPU and Supabase would stop the call): HeavyPdfError;
-// * one PDF may use PDF_LIMIT_MS (checked after each page); more = HeavyPdfError, left for the PC (psu.ts). The
-//   first notice of a call always gets the whole limit; later ones at most what is left of CPU_BUDGET_MS, and a
-//   PDF stopped by THAT is put off to the next call (OutOfTimeError), not called heavy.
+// * one PDF may use PDF_LIMIT_MS (checked after each page); more = HeavyPdfError, left for the PC (psu.ts). A PDF
+//   stopped by what is left of the call's budget is put off to the next call (OutOfTimeError), not called heavy.
+// A call that Supabase stops anyway (HTTP 546) loses and repeats nothing. Per company the order is: save the quiet
+// notices, save the ones to announce (one request = all or none), close, mark as checked. Whatever was not saved is
+// still new in the next check; whatever was saved is known, so it is not announced again; and a company whose first
+// check was cut off still has last_checked_at NULL, so the rest of it stays quiet too.
 // After a check:
-// * full check: last_checked_at + edge_checked_at = now (the PC then skips the company for 45 min);
+// * full check: last_checked_at + edge_checked_at = now (the PC then skips the company for 2 hours);
 // * "heavy" (a PDF too heavy here): last_checked_at only, so the PC also checks it and reads that PDF;
 // * "partial" (new notices left unopened for lack of time; they are NOT stored, see psu.ts): nothing marked and
-//   edge_tried_at cleared, so the next call (5 min later) goes on with this company;
-// * failed (site down, ...): nothing marked; due again after 25 min and the PC checks it as usual, because it has
-//   no recent edge_checked_at. BEL (certificate chain that Deno refuses) is never handed out to the Edge at all
-//   (psu_edge_next_company, migration step 17); the PC checks it.
+//   edge_tried_at cleared, so the next call (2 min later) goes on with this company;
+// * failed (site down, ...): nothing marked; due again after 55 min and the PC checks it as usual, because it has
+//   no recent edge_checked_at. Sites this runtime cannot read (BEL: its certificate chain) have psu_runner = 'pc' in
+//   the companies table and are never handed out here (psu_edge_next_company, migration step 25); the PC checks them.
 import type { CheckerDb, Company } from "./db.ts";
 import { download, type Clock, realClock } from "./download.ts";
 import { HeavyPdfError, OutOfTimeError } from "./errors.ts";
 import { HEAVY_PDF_BYTES, pdfText } from "./pdf_text.ts";
-import { compare, complete, errorText, fetchPsu, type Job, newProgress, type PsuDeps } from "./psu.ts";
+import { compare, complete, DELAY_MS, errorText, fetchPsu, type Job, newProgress, type PsuDeps } from "./psu.ts";
 
 export const START_LIMIT_MS = 60_000; // no new company after this
 export const FETCH_DEADLINE_MS = 90_000; // no request after this (saving takes a few more seconds)
-export const MIN_AGE_MINUTES = 25; // a company is due again this long after its last check or try
-export const MAX_COMPANIES = 8; // per call (15 PSUs, one call every 5 min, each due every 25 min)
-// Measured on King's PC (wall time of the work, 95 saved notices): a PDF takes median 0.5 s / max 1.4 s when it is
-// the first in a fresh process, median 0.2 s / max 0.8 s after that; a notice page 0.25-0.55 s first, then 2-250 ms.
-// The process's real CPU time was up to ~1.5x that wall time (garbage collection and compiling run on other
-// threads, and Supabase may count them), so the meter counts CPU_FACTOR x the measured time. All the limits below
-// are in these ESTIMATED CPU milliseconds.
+// About 135 government companies, one call every 2 min (migration step 25), 5 to 10 per call: each about once an hour.
+export const MIN_AGE_MINUTES = 55; // a company is due again this long after its last check or try
+export const MAX_COMPANIES = 10; // per call
+// Measured on King's PC, 28 Dec 2026, in fresh processes with the saved pages of 123 government sites: the first page
+// takes 0.1-0.45 s, five pages 0.2-1.3 s (about 0.45 s); a PDF takes 0.2-1.4 s when it is the first (median 0.65 s),
+// median 0.2 s after that. The process's real CPU time was 1.2x that wall time for pages and 1.6x for PDFs (garbage
+// collection and compiling run on other threads, and Supabase may count them), so the meter counts CPU_FACTOR x the
+// measured time. All the limits below are in these ESTIMATED CPU milliseconds.
 export const CPU_FACTOR = 1.5;
 export const CPU_BUDGET_MS = 1700; // of Supabase's ~2000 ms; the rest is for code we do not measure
-export const COMPANY_START_CPU_MS = 900; // a cold first page (0.55 s wall = ~825) still lets a second company start
+export const CPU_CEILING_MS = 1900; // for the first notice of a call
+export const COMPANY_START_CPU_MS = 1000;
 export const NOTICE_RESERVE_MS = 500;
-// one PDF (= 600 ms wall); more = HeavyPdfError and the PC reads that PDF. Worst case of a call: a cold big page
-// (~825) + the first PDF (900, plus at most one page more) stays under the 2000.
-export const PDF_LIMIT_MS = 900;
+export const PDF_LIMIT_MS = 900; // one PDF (= 600 ms wall); more = HeavyPdfError and the PC reads that PDF
 export const MIN_PDF_MS = 50; // do not start a PDF with less computing time than this
 
 export type Status = "checked" | "heavy" | "partial" | "suspicious_empty" | "out_of_time" | "failed";
@@ -80,6 +84,7 @@ export interface CpuMeter {
 export interface RunState {
   deadline: number; // clock time after which no request starts
   cpu: CpuMeter;
+  companies?: number; // how many companies this call has started, this one included
 }
 
 export interface RunOptions {
@@ -99,25 +104,40 @@ export function makePsuDeps(
   readPdf: typeof pdfText = pdfText,
 ): PsuDeps {
   const cpu = state.cpu;
+  const firstCompany = () => (state.companies ?? 1) <= 1;
+  // Computing time the first notice of a call may use: the PDF limit, but never past the ceiling.
+  const firstNoticeMs = () => Math.min(PDF_LIMIT_MS, CPU_CEILING_MS - cpu.used);
+  // 1 second between two requests to the same site, also when two companies in a row share it.
+  const lastRequest = new Map<string, number>();
+  const politely = async (url: string) => {
+    const host = URL.canParse(url) ? new URL(url).hostname : url;
+    const wait = (lastRequest.get(host) ?? -Infinity) + DELAY_MS - clock.now();
+    if (wait > 0) await clock.sleep(wait);
+    lastRequest.set(host, clock.now());
+  };
   return {
-    download: (url) => download(url, { fetchFn, clock, deadline: state.deadline, log }),
+    download: async (url) => {
+      await politely(url);
+      return await download(url, { fetchFn, clock, deadline: state.deadline, log });
+    },
     pdfText: async (bytes) => {
       // Too big to open here at all: heavy (the PC reads it), never put off (it would be too big next time too).
       if (bytes.length > HEAVY_PDF_BYTES) {
         throw new HeavyPdfError(`the PDF is ${(bytes.length / 1048576).toFixed(1)} MiB, more than the Edge opens`);
       }
-      // The first notice of a call always gets the whole PDF limit (so a big PDF is never put off for ever);
-      // later ones only what is left of the call's budget.
-      const first = cpu.opened <= 1;
-      const left = CPU_BUDGET_MS - cpu.used;
-      if (!first && left < MIN_PDF_MS) throw new OutOfTimeError("no computing time left in this run");
-      const limit = first ? PDF_LIMIT_MS : Math.min(PDF_LIMIT_MS, left);
+      const limit = cpu.opened <= 1 ? firstNoticeMs() : Math.min(PDF_LIMIT_MS, CPU_BUDGET_MS - cpu.used);
+      // Nothing came before the first notice of the call's first company, so the next call would have no more time for
+      // it: it goes to the PC (heavy) instead of being put off for ever. All the others are put off.
+      const putOff = !(firstCompany() && cpu.opened <= 1);
+      if (limit < MIN_PDF_MS) {
+        throw putOff ? new OutOfTimeError("no computing time left in this run") : new HeavyPdfError("the page used the time");
+      }
       const started = cpu.now();
       try {
         return await readPdf(bytes, limit / CPU_FACTOR, () => cpu.now()); // pdfText counts wall time
       } catch (error) {
         // stopped by what is left of this call's budget, not by the PDF's own limit: try again in the next call
-        if (error instanceof HeavyPdfError && limit < PDF_LIMIT_MS) throw new OutOfTimeError(error.message);
+        if (error instanceof HeavyPdfError && limit < PDF_LIMIT_MS && putOff) throw new OutOfTimeError(error.message);
         throw error;
       } finally {
         cpu.used += (cpu.now() - started) * CPU_FACTOR;
@@ -127,7 +147,9 @@ export function makePsuDeps(
     log,
     mayOpen: () => {
       if (clock.now() >= state.deadline - 3_000) return false;
-      if (cpu.opened > 0 && cpu.used + NOTICE_RESERVE_MS > CPU_BUDGET_MS) return false;
+      if (cpu.opened > 0 ? cpu.used + NOTICE_RESERVE_MS > CPU_BUDGET_MS : !firstCompany() && firstNoticeMs() < NOTICE_RESERVE_MS) {
+        return false;
+      }
       cpu.opened += 1;
       return true;
     },
@@ -169,7 +191,7 @@ export async function checkCompany(
     deps.log(`${company.name} returned no jobs but had some before; skipping`);
     return { status: "suspicious_empty", ...report };
   }
-  await complete(result, fetched, stored, company.ats_slug, now, deps, progress);
+  await complete(result, fetched, stored, company.ats_slug, now, deps, progress, company.fetch_filter);
   // Only the notices to announce wait in the alert queue; first-check and closed ones count as announced.
   // Two requests (one request must have the same columns in every row), the others first, as in repository.py.
   const alertIds = new Set(result.toNotify.map((job) => job.external_id));
@@ -213,6 +235,7 @@ export async function runChecker(
   while (clock.now() < startLimit && state.cpu.used < startCpu && summary.companies.length < maxCompanies) {
     const company = await db.nextCompany(options.minAgeMinutes ?? MIN_AGE_MINUTES);
     if (!company) break; // nothing is due
+    state.companies = summary.companies.length + 1;
     const began = clock.now();
     const cpuBefore = state.cpu.used;
     let report: CompanyReport;

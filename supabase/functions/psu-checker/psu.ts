@@ -8,7 +8,8 @@
 //   is reported as "heavy", so the company is not marked as checked by the Edge; the PC's next run then opens the
 //   notice again (stored notices without details) and stores the details pypdf reads.
 import { HeavyPdfError, OutOfTimeError } from "./errors.ts";
-import { findAdvertPdf, findNotices, pageText, SESSION_LINK } from "./psu_page.ts";
+import { readHint, readPage } from "./psu_lists.ts";
+import { findAdvertPdf, pageText, SESSION_LINK } from "./psu_page.ts";
 import { hasPassed, readLastDate, summarise, withLastDate } from "./psu_rules.ts";
 import { pyHead } from "./pyre.ts";
 
@@ -18,6 +19,7 @@ export const MAX_LETTERS = 200_000; // of a page
 export const DELAY_MS = 1000;
 export const SCANNED = "The notice is a scanned PDF without readable text: open it to see the details";
 export const NOTHING_FOUND = "Open the notice to see the details";
+export const NO_NOTICES = "no-open-notices";
 
 export interface Job {
   external_id: string;
@@ -56,8 +58,8 @@ export interface PsuDeps {
   mayOpen(): boolean;
   /** Runs parsing work and counts its time against the call's computing budget. */
   work<T>(task: () => T): T;
-  /** The current year for find_notices (India's); tests give a fixed one. */
-  year?: number;
+  /** The current time for readPage; tests give a fixed one. */
+  now?: Date;
   /** Tests only: replaces readNotice (like patching psu.read_notice in Python). */
   readNotice?: (url: string, deps: PsuDeps) => Promise<NoticeText>;
 }
@@ -79,14 +81,20 @@ export function errorText(error: unknown): string {
 
 const DECODER = () => new TextDecoder("utf-8", { ignoreBOM: true }); // Python: content.decode("utf-8", "replace")
 
-/** slug = full address of the notice page; fetchFilter = extra regular expression the title must match. */
+/** slug = full address of the notice page; fetchFilter = pattern the title must match, or a hint (psu_lists.ts). */
 export async function fetchPsu(slug: string, fetchFilter: string | null, deps: PsuDeps): Promise<Job[]> {
   const [url, content] = await deps.download(slug);
   const html = DECODER().decode(content);
-  const notices = deps.work(() => findNotices(html, url, fetchFilter, deps.year));
+  const [notices, readable] = deps.work(() => readPage(html, url, fetchFilter, deps.now));
+  if (notices.length === 0 && readable) {
+    // Never stored: only tells the checker that the empty list is real, so notices that left it can be closed.
+    return [{ external_id: NO_NOTICES, title: "", location: "", url: slug, posted_at: null, details: null, last_date: null,
+      unverified: true }];
+  }
+  // A notice without its own link has nothing to open: only the page can be shown.
   return notices.map((n) => ({
-    external_id: n.external_id, title: n.title, location: "", url: n.url, posted_at: null, details: null,
-    last_date: n.last_date,
+    external_id: n.external_id, title: n.title, location: "", url: n.url, posted_at: null,
+    details: n.has_document ? null : NOTHING_FOUND, last_date: n.last_date,
   }));
 }
 
@@ -136,7 +144,10 @@ export async function readNotice(url: string, deps: PsuDeps): Promise<NoticeText
 }
 
 function readyToSave(job: Job, pageUrl: string): Job {
-  const url = SESSION_LINK.test(job.url) ? pageUrl : job.url; // such a link stops working after a while
+  let url = job.url;
+  if (SESSION_LINK.test(url)) url = pageUrl; // such a link stops working after a while
+  // the id is 'page#title' because the site has no lasting link for this notice
+  else if (job.external_id.includes("#")) url = job.external_id.split("#")[0];
   return { ...job, url, details: withLastDate(job.details, job.last_date) || null, last_date: job.last_date || null };
 }
 
@@ -159,8 +170,8 @@ export async function addDetails(
   for (const job of jobs) {
     let details = job.details;
     let lastDate = job.last_date;
-    // A notice the page itself shows as closed is not worth opening.
-    if (!hasPassed(lastDate, now) && opened < MAX_DOCUMENTS) {
+    // A notice the page itself shows as closed is not worth opening; one without a link has its details already.
+    if (!withLastDate(details, null) && !hasPassed(lastDate, now) && opened < MAX_DOCUMENTS) {
       if (!deps.mayOpen()) {
         if (options.deferrable) progress.deferred.add(job.external_id);
       } else {
@@ -229,6 +240,12 @@ async function lookAgain(
   return [changed.concat(retried), reopened];
 }
 
+/** Ids that moved up at the end of a list with only its first notices, below every one we know (Python: _moved_up). */
+function movedUp(fetched: Job[], stored: Map<string, StoredNotice>): string[] {
+  const known = fetched.findLastIndex((job) => stored.get(job.external_id)?.is_open);
+  return known < 0 ? [] : fetched.slice(known + 1).map((job) => job.external_id);
+}
+
 /**
  * Finish the result of a check: open new notices, look again at known ones, and do not alert for closed ones.
  * stored = the notices in the database. Deferred new notices are left out of result.toStore (see top).
@@ -241,13 +258,25 @@ export async function complete(
   now: Date,
   deps: PsuDeps,
   progress: Progress = newProgress(),
+  fetchFilter: string | null = null,
 ): Promise<CheckResult> {
+  const hint = readHint(fetchFilter);
+  if (hint.keep !== undefined) { // the list shows only its newest entries: not on it does not mean closed
+    result.closedIds = new Set([...result.closedIds].filter((id) => {
+      const lastDate = stored.get(id)?.last_date;
+      return !lastDate || hasPassed(lastDate, now);
+    }));
+  }
   const alertIds = new Set(result.toNotify.map((job) => job.external_id));
+  if (hint.first !== undefined) for (const id of movedUp(fetched, stored)) alertIds.delete(id);
   let fresh = result.toStore.filter((job) => !stored.get(job.external_id)?.is_open);
   fresh = await addDetails(fresh, pageUrl, now, deps, progress, { lastTry: false, deferrable: true });
   fresh = fresh.map((job) => {
     const row = stored.get(job.external_id); // a notice that had left the page and is back: keep what we knew
     if (!row) return job;
+    if (!(job.last_date && row.last_date && job.last_date > row.last_date)) {
+      alertIds.delete(job.external_id); // it was only away for a while (a half-loaded page): open again, quietly
+    }
     const oldDate = hasPassed(row.last_date, now) ? null : row.last_date;
     return readyToSave({ ...job, details: job.details || row.details, last_date: job.last_date || oldDate }, pageUrl);
   }).filter((job) => !progress.deferred.has(job.external_id));
