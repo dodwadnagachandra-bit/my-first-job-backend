@@ -7,6 +7,7 @@ import assert from "node:assert/strict";
 import {
   checkCompany,
   CPU_BUDGET_MS,
+  CPU_CEILING_MS,
   CPU_FACTOR,
   handleRequest,
   makePsuDeps,
@@ -21,6 +22,7 @@ import { HtmlParser, unescape } from "../psu-checker/html_parser.ts";
 import { HEAVY_PDF_BYTES, pdfText } from "../psu-checker/pdf_text.ts";
 import {
   type Job,
+  NO_NOTICES,
   NOTHING_FOUND,
   type NoticeText,
   type PsuDeps,
@@ -28,8 +30,10 @@ import {
   SCANNED,
   type StoredNotice,
 } from "../psu-checker/psu.ts";
-import { findAdvertPdf, findNotices, pageText } from "../psu-checker/psu_page.ts";
+import { readPage } from "../psu-checker/psu_lists.ts";
+import { findAdvertPdf, findNotices, isOld, pageText } from "../psu-checker/psu_page.ts";
 import { readLastDate, summarise } from "../psu-checker/psu_rules.ts";
+import { findAll, py } from "../psu-checker/pyre.ts";
 import { hostname, port, unquote, urljoin, urlsplit } from "../psu-checker/urls.ts";
 
 const root = new URL("../../../", import.meta.url);
@@ -111,13 +115,51 @@ Deno.test("rules: last date and summary like psu_rules.py", () => {
   }
 });
 
-Deno.test("page snippets: notices, advertisement PDF and page text like psu_page.py", () => {
+Deno.test("pyre: ASCII, Hindi and other texts use other versions of a pattern, with the matches Python gives", () => {
+  const all = Array.from({ length: 0x3000 }, (_, i) => String.fromCharCode(i));
+  for (const [pattern, unicode] of [["\\w", /[\p{L}\p{N}_]/u], ["\\d", /\p{Nd}/u], ["\\W", /[^\p{L}\p{N}_]/u], ["\\D", /\P{Nd}/u],
+    ["[\\w]", /[\p{L}\p{N}_]/u], ["[\\d]", /\p{Nd}/u]] as [string, RegExp][]) {
+    const re = py(pattern);
+    for (const ch of all) assert.equal(re.test(ch), unicode.test(ch), `${pattern} ${ch.charCodeAt(0).toString(16)}`);
+  }
+  // the same words among ASCII, Hindi and other neighbours: re.findall(r"\bposts?\b", text)
+  const word = py(String.raw`\bposts?\b`, "ig");
+  for (const [text, count] of [["posts, Post", 2], ["postal", 0], ["पद posts", 1], ["पदposts", 0], ["posts\u093e", 1], ["éposts", 0],
+    ["é posts é", 1], ["posts – ₹ posts", 2]] as [string, number][]) assert.equal(findAll(word, text).length, count, text);
+  // a match among other letters is cut out of the real text, also its groups; digits keep their value
+  const [date] = findAll(py(String.raw`(\w+) (\d+)/(x)?`, "g"), "क âé ௧2/ b");
+  assert.deepEqual([...date], ["âé ௧2/", "âé", "௧2", undefined]);
+  assert.equal(date.index, 2);
+  assert.equal("é posts, ô post".replace(word, "x"), "é x, ô x");
+  assert.equal(findAll(word, "\u{10400} post\u017f \u212a").length, 1); // as Python: the long s is an s when the case is ignored
+  assert.equal("a posts b पद post".replace(word, "x"), "a x b पद x"); // replace() goes through the same versions
+});
+
+Deno.test("page snippets: notices, advertisement PDF and page text like psu_page.py and psu_lists.py", () => {
   for (const c of CASES.snippets) {
     const name = c.html.slice(0, 80);
-    assert.deepEqual(findNotices(c.html, c.url, c.filter, c.year), c.notices, name);
+    assert.deepEqual(readPage(c.html, c.url, c.filter, NOW), [c.notices, c.readable], `${c.filter} ${name}`);
     assert.equal(findAdvertPdf(c.html, c.url), c.advert_pdf, name);
     assert.equal(pageText(c.html), c.page_text, name);
   }
+});
+
+Deno.test("old notices: the same answers as is_old in psu_page.py; a list that is not JSON fails", () => {
+  for (const c of CASES.old) {
+    assert.equal(isOld(c.title, c.around, new Date(c.now), c.last_date), c.old, JSON.stringify(c));
+  }
+  assert.throws(() => readPage("<html>", CASES.page, "json:title=t", NOW), /not JSON/);
+});
+
+Deno.test({
+  name: "saved pages of step 25 with their hints: the same notices as Python",
+  ignore: !(await exists(new URL("step25/index.json", FIXTURES))),
+  fn: async () => {
+    for (const c of CASES.hint_pages) {
+      const html = decode(await Deno.readFile(new URL(c.file, FIXTURES)));
+      assert.deepEqual(readPage(html, c.url, c.filter, new Date(c.now)), [c.notices, c.readable], c.name);
+    }
+  },
 });
 
 Deno.test({
@@ -127,7 +169,7 @@ Deno.test({
     for (const c of CASES.pages) {
       const html = decode(await Deno.readFile(new URL(c.file, FIXTURES)));
       const started = performance.now();
-      assert.deepEqual(findNotices(html, c.url, null, c.year), c.notices, c.name);
+      assert.deepEqual(findNotices(html, c.url, null, NOW), c.notices, c.name);
       const ms = performance.now() - started;
       assert.equal(await sha256(pageText(html)), c.page_text_sha256, c.name);
       console.log(`  ${c.name}: ${c.notices.length} notices, ${Math.round(ms)} ms`);
@@ -275,7 +317,7 @@ function testDeps(overrides: Partial<PsuDeps> = {}): PsuDeps & { logs: string[] 
     log: (m) => logs.push(m),
     mayOpen: () => true,
     work: (task) => task(),
-    year: 2026,
+    now: NOW,
     logs,
     ...overrides,
   };
@@ -283,12 +325,12 @@ function testDeps(overrides: Partial<PsuDeps> = {}): PsuDeps & { logs: string[] 
 
 Deno.test("scenarios: whole checks give the same rows, alerts and opened notices as Python", async () => {
   for (const scenario of CASES.scenarios) {
-    const db = new FakeDb();
+    const db = new FakeDb({ id: "c", name: "c", ats_slug: CASES.page, fetch_filter: scenario.filter, last_checked_at: null });
     for (const [n, step] of scenario.steps.entries()) {
       const name = `${scenario.name}, step ${n + 1}`;
-      const jobs: Job[] = step.fetched.map(([id, lastDate, url]: [string, string | null, string | null]) => ({
+      const jobs: Job[] = step.fetched.map(([id, lastDate, url, details]: (string | null)[]) => ({
         external_id: id, title: `Notice ${id}`, location: "", url: url ?? `https://psu.test/${id}.pdf`, posted_at: null,
-        details: null, last_date: lastDate,
+        details, last_date: lastDate, unverified: id === NO_NOTICES,
       }));
       const reads = [...(step.reads ?? [])];
       let opened = 0;
@@ -446,7 +488,7 @@ Deno.test("runChecker: no new company once the computing budget for starting one
   db.queue = [company("a"), company("b"), company("c")];
   const summary = await runChecker(db, fakeClock(), (state: RunState) =>
     testDeps({
-      download: () => Promise.resolve([CASES.page, PAGE_HTML]),
+      download: () => Promise.resolve([CASES.page, manyNotices(1)]),
       readNotice: () => Promise.resolve(["Diploma", null, false]),
       work: (task) => {
         state.cpu.used += 500; // every piece of parsing "costs" 500 ms here
@@ -507,10 +549,10 @@ Deno.test("makePsuDeps: CPU meter, PDF limits and when a notice may be opened", 
   assert.equal(deps.mayOpen(), false);
   state.cpu.opened = 0; // ...but the first notice of a call is always opened, so a backlog moves on
   assert.equal(deps.mayOpen(), true);
-  // the first notice of a call gets the whole PDF limit even when the page used much of the budget
+  // the first notice of a call gets what is left below the ceiling when the page used much of the budget
   calls.length = 0;
   await deps.pdfText(new Uint8Array());
-  assert.deepEqual(calls, [PDF_LIMIT_MS / CPU_FACTOR]);
+  assert.deepEqual(calls, [(CPU_CEILING_MS - (CPU_BUDGET_MS - 100)) / CPU_FACTOR]);
   // later ones: the PDF limit shrinks to what is left; hitting THAT limit means "no time", not "too heavy"
   state.cpu.opened = 2;
   state.cpu.used = CPU_BUDGET_MS - 300;
@@ -528,6 +570,76 @@ Deno.test("makePsuDeps: CPU meter, PDF limits and when a notice may be opened", 
   clock.t = 88_000; // too close to the deadline for another download
   state.cpu.used = 0;
   assert.equal(deps.mayOpen(), false);
+});
+
+Deno.test("makePsuDeps: after other companies the first notice of a call stays below the ceiling or is put off", async () => {
+  const state: RunState = { deadline: 90_000, companies: 3, cpu: { used: CPU_CEILING_MS - 400, opened: 0, now: () => 0 } };
+  const limits: number[] = [];
+  const deps = makePsuDeps(state, fetch, fakeClock(), () => {}, (_b, limit) => {
+    limits.push(limit);
+    return Promise.reject(new HeavyPdfError("slow"));
+  });
+  assert.equal(deps.mayOpen(), false); // 400 ms are not enough: the notice waits for the next call
+  state.companies = 1;
+  assert.equal(deps.mayOpen(), true); // there its company is the first, which always goes on
+  state.companies = 2;
+  state.cpu.used = CPU_CEILING_MS - 600;
+  state.cpu.opened = 0;
+  assert.equal(deps.mayOpen(), true);
+  await assert.rejects(deps.pdfText(new Uint8Array()), OutOfTimeError); // too slow for 600 ms is not "heavy"
+  assert.deepEqual(limits, [600 / CPU_FACTOR]);
+  // the first company of a call: the same ceiling, but "heavy" (for the PC), or it would be put off again and again
+  state.companies = 1;
+  await assert.rejects(deps.pdfText(new Uint8Array()), HeavyPdfError);
+  assert.deepEqual(limits, [600 / CPU_FACTOR, 600 / CPU_FACTOR]);
+  state.cpu.used = CPU_CEILING_MS + 10; // nothing left at all: not even started
+  await assert.rejects(deps.pdfText(new Uint8Array()), HeavyPdfError);
+  state.companies = 2;
+  await assert.rejects(deps.pdfText(new Uint8Array()), OutOfTimeError);
+  assert.equal(limits.length, 2);
+});
+
+Deno.test("makePsuDeps: one second between requests to the same site, also from one company to the next", async () => {
+  const clock = fakeClock();
+  const seen: [string, number][] = [];
+  const fetchFn = ((url: string | URL | Request) => {
+    seen.push([new URL(String(url)).pathname, clock.t]);
+    return Promise.resolve(new Response("x"));
+  }) as typeof fetch;
+  const deps = makePsuDeps({ deadline: 90_000, cpu: { used: 0, opened: 0, now: () => 0 } }, fetchFn, clock, () => {});
+  await deps.download("https://93.184.216.34/a");
+  await deps.download("https://93.184.216.34/b");
+  await deps.download("https://93.184.216.35/c");
+  assert.deepEqual(seen, [["/a", 0], ["/b", 1000], ["/c", 1000]]);
+});
+
+Deno.test("a call Supabase stops (546) at any moment loses no notice and announces none twice", async () => {
+  const pageHtml = manyNotices(4);
+  const deps = testDeps({
+    download: () => Promise.resolve([CASES.page, pageHtml]),
+    readNotice: (url) => Promise.resolve(["Diploma", url.includes("n3") ? "2026-12-01" : null, false]), // n3 is closed
+  });
+  for (const first of [true, false]) {
+    for (let stopAt = 0; stopAt < 5; stopAt++) {
+      const db = new FakeDb(company("a", first ? null : "2026-12-01T00:00:00+00:00"));
+      db.rows.set("gone", { title: "Gone", url: "u", details: "x", last_date: null, is_open: true });
+      // The stopped call: from its stopAt-th database step on nothing happens any more.
+      const stopped = Object.create(db) as FakeDb;
+      let step = 0;
+      for (const name of ["saveNotices", "markClosed", "markChecked"] as const) {
+        // deno-lint-ignore no-explicit-any
+        (stopped as any)[name] = (...args: any[]) => step++ < stopAt ? (db as any)[name](...args) : Promise.reject(new Error("stopped"));
+      }
+      await checkCompany(db.company, stopped, deps, NOW).catch(() => {});
+      await checkCompany(db.company, db, deps, NOW); // the next call
+      await checkCompany(db.company, db, deps, NOW);
+      const name = `first check ${first}, stopped at step ${stopAt}`;
+      assert.equal(db.rows.size, 5, name);
+      assert.equal(db.rows.get("gone")!.is_open, false, name);
+      const alerts = db.alerted.flat().map((id) => id.slice(-6)).sort();
+      assert.deepEqual(alerts, first ? [] : ["n0.pdf", "n1.pdf", "n2.pdf"], name);
+    }
+  }
 });
 
 Deno.test("PDFs bigger than HEAVY_PDF_BYTES are never opened: heavy (for the PC), never put off", async () => {
@@ -554,7 +666,7 @@ Deno.test("PDFs bigger than HEAVY_PDF_BYTES are never opened: heavy (for the PC)
   const report = await checkCompany(db.company, db, {
     ...checkDeps,
     download: (url) => Promise.resolve([url, url.endsWith(".pdf") ? withPdfMark(big) : page]),
-    year: 2026,
+    now: NOW,
   }, NOW);
   assert.equal(report.status, "heavy");
   assert.deepEqual(db.calls.filter((c) => c.startsWith("checked")), ["checked a not-edge"]);

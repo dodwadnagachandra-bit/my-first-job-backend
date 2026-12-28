@@ -139,7 +139,7 @@ function deps(notices: string[]): PsuDeps {
     log: () => {},
     mayOpen: () => true,
     work: (task) => task(),
-    year: 2099,
+    now: new Date("2099-06-01T06:00:00Z"),
   };
 }
 
@@ -164,4 +164,11 @@ Deno.test("whole PSU check on the real SQL: baseline announced, new notices queu
   assert.deepEqual(await rows("select * from public.claim_job_alerts()"), []); // never twice
   const open = await rows("select external_id, is_open from jobs order by external_id");
   assert.deepEqual(open.map((r) => r.is_open), [false, true, true]); // a.pdf left the page: closed, kept
+  // a.pdf comes back (the page was only half loaded): open again, but the alert queue and its trigger stay quiet
+  const stamps = () => rows("select external_id, notified_at::text, alert_queued_at::text from jobs order by external_id");
+  const before = await stamps();
+  await checkCompany(again, db, deps(["a", "b", "c"]));
+  assert.deepEqual((await rows("select is_open from jobs")).map((r) => r.is_open), [true, true, true]);
+  assert.deepEqual(await stamps(), before);
+  assert.deepEqual(await rows("select * from public.claim_job_alerts()"), []);
 });
