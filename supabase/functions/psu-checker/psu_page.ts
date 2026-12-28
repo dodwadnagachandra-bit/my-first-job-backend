@@ -256,7 +256,21 @@ class TreeBuilder {
 export function read(html: string): TreeBuilder {
   const builder = new TreeBuilder();
   new HtmlParser(builder).feed(pyHead(html, MAX_PAGE_LETTERS));
+  repairLinks(builder.links);
   return builder;
+}
+
+const REAL_ENDINGS = ["pdf", "PDF", "docx", "doc"]; // what a link that stops at the dot ('Advt 02.') may have lost
+
+/** POWERGRID links each file twice, first as 'Advt 02.' (opens nothing), then as 'Advt 02.pdf': use the real one. */
+function repairLinks(links: Node[]): void {
+  const known = new Set(links.map((link) => pyStrip(link.attrs["href"] ?? "")));
+  for (const link of links) {
+    const href = pyStrip(link.attrs["href"] ?? "");
+    if (!href.endsWith(".")) continue;
+    const end = REAL_ENDINGS.find((ending) => known.has(href + ending));
+    link.attrs["href"] = href + (end ?? "");
+  }
 }
 
 export function isDocumentLink(node: Node): boolean {
@@ -496,6 +510,11 @@ function financialYears(value: string): [number[], string] {
   return [ends, rest + value.slice(from)];
 }
 
+function namesAYear(value: string): boolean {
+  const [ends, rest] = financialYears(value);
+  return ends.length > 0 || years(rest).length > 0;
+}
+
 /**
  * True when a notice clearly shows an old year or date and nothing newer (Python: is_old, with the rules explained).
  * around = the text and address near it. A last date that has not passed wins, unless it is too far ahead to be true.
@@ -556,7 +575,8 @@ export function findNotices(html: string, pageUrl: string, fetchFilter: string |
   const wanted = fetchFilter ? py(fetchFilter, "i") : null;
   const pageKey = pageUrl.split("#")[0].replace(/\/+$/, "");
   const pagePath = urlsplit(pageUrl).path;
-  const best = new Map<string, [number, Notice]>(); // several documents can belong to one opening
+  const copies = new Map<string, [number, boolean, Notice][]>(); // [score, alone, notice]: documents of one opening
+  const old = new Map<string, number>(); // best score of its documents that are old
 
   for (const link of read(html).links.slice(0, MAX_LINKS)) {
     if (!isDocumentLink(link)) continue;
@@ -587,23 +607,33 @@ export function findNotices(html: string, pageUrl: string, fetchFilter: string |
     const nearby = surroundings(link);
     const lastDate = readLastDate(nearby);
     const folder = UPLOAD_FOLDER.exec(parts.path);
-    if (isOld(title, `${aboutLink} ${nearby} ${folder ? folder[0] : ""}`, now, lastDate)) {
+    const nearLink = `${aboutLink} ${nearby} ${folder ? folder[0] : ""}`;
+    const broken = parts.path.endsWith("."); // no real copy on the page: any other document is better
+    const score = documentScore(ownText, aboutLink, isPdf) - (broken ? 9 : 0);
+    // Two table rows with the same words are two notices (BARC); elsewhere the same title is the same notice.
+    const key = `${title.toLowerCase().replace(NOT_WORD_RUN, "")}\u0000${row !== null ? row.id : ""}`;
+    if (isOld(title, nearLink, now, lastDate)) {
+      old.set(key, Math.max(score, old.get(key) ?? score));
       leftOut.push(title);
       continue;
     }
 
-    const score = documentScore(ownText, aboutLink, isPdf);
     const id = titleIds ? titleId(title, pageUrl) : noticeId(url, title, pageUrl);
     const notice: Notice = { external_id: id, title, url, last_date: lastDate, has_document: true };
-    // Two table rows with the same words are two notices (BARC); elsewhere the same title is the same notice.
-    const key = `${title.toLowerCase().replace(NOT_WORD_RUN, "")}\u0000${row !== null ? row.id : ""}`;
-    const known = best.get(key);
-    if (!known || score > known[0]) best.set(key, [score, notice]);
+    // On its own: it names the notice itself (NFC uses one title every year) or has a date.
+    const alone = !broken && (isNamed || !!lastDate || namesAYear(nearLink.replaceAll(title, " ")));
+    const known = copies.get(key);
+    if (known) known.push([score, alone, notice]);
+    else copies.set(key, [[score, alone, notice]]);
   }
 
   const notices = new Map<string, Notice>();
-  for (const [, candidate] of best.values()) {
-    let notice = candidate;
+  for (const [key, all] of copies) {
+    // The advertisement is old: its Hindi copy or 'Apply online' link without any date is not a new notice.
+    const oldScore = old.get(key);
+    const found = all.filter(([score, alone]) => alone || oldScore === undefined || score > oldScore);
+    if (found.length === 0) continue;
+    let notice = found.reduce((a, b) => (b[0] > a[0] ? b : a))[2]; // the first one with the highest score
     // ISRO lists one notice several times ('Inviting applications...', 'Extension of time...'): keep one,
     // with the latest date.
     const same = notices.get(notice.external_id);
