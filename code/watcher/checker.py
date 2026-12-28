@@ -80,7 +80,7 @@ def check_company(company, repo, fetch=fetch_jobs, max_age_days=DEFAULT_MAX_AGE_
         return result
 
     if is_psu:
-        psu.complete(result, fetched, stored, company["ats_slug"], now, stop_at)
+        psu.complete(result, fetched, stored, company["ats_slug"], now, stop_at, company.get("fetch_filter"))
     # Only the jobs to announce wait in the alert queue; first-check jobs and closed notices count as announced.
     alert_ids = {job.external_id for job in result.to_notify}
     repo.save_jobs(company["id"], result.to_store, with_details=is_psu, alert_ids=alert_ids)
@@ -90,6 +90,7 @@ def check_company(company, repo, fetch=fetch_jobs, max_age_days=DEFAULT_MAX_AGE_
 
 
 EDGE_CHECKED_TYPES = ("workday", "psu")  # systems that Supabase Edge checkers also check (PC = backup)
+EDGE_ONLY = "edge"  # companies.psu_runner (migration step 25): a site only the Supabase checker can read (RailTel)
 
 
 def checked_by_edge_recently(company, backup_minutes, now=None):
@@ -117,35 +118,41 @@ def _by_name(companies, names, setting):
 
 
 def run_all(repo, fetch=fetch_jobs, max_age_days=DEFAULT_MAX_AGE_DAYS, now=None, only_ats=None, skip_ats=None,
-            backup_minutes=0, also_companies=None, skip_companies=None):
+            backup_minutes=0, also_companies=None, skip_companies=None, psu_backup_minutes=0):
     """Check every active company. only_ats / skip_ats are sets of ats_type names that narrow the list.
     also_companies: names checked whatever only_ats and skip_ats say; they come first, so a slow Workday or
     government part never holds them up. skip_companies: names left out in any case.
-    backup_minutes: skip Workday and government companies a Supabase Edge checker checked that recently
-    (0 = check all). summary["skipped_recent"] counts the Workday ones, summary["skipped_recent_psu"] the others.
+    backup_minutes / psu_backup_minutes: skip Workday / government companies a Supabase Edge checker checked that
+    recently (0 = check all). summary["skipped_recent"] counts the Workday ones, summary["skipped_recent_psu"] the
+    others. Government companies only Supabase can read are always left out: summary["edge_only"].
 
     Government companies come last and share one time budget, so they never delay the others. The ones that do not fit
     keep their old last_checked_at and are first in the next run.
     """
     # new_job_company_ids[i] is the company id of new_jobs[i] (push alerts need the id, the email only the name).
     summary = {"checked": 0, "failed": 0, "new_jobs": [], "new_job_company_ids": [], "skipped_recent": 0,
-               "skipped_recent_psu": 0}
+               "skipped_recent_psu": 0, "edge_only": 0}
     active = repo.get_active_companies()
     also_ids = _by_name(active, also_companies, "ALSO_COMPANIES")
     skip_ids = _by_name(active, skip_companies, "SKIP_COMPANIES")
     companies = [company for company in active if company["id"] not in skip_ids and (
         company["id"] in also_ids
         or ((not only_ats or company["ats_type"] in only_ats) and company["ats_type"] not in (skip_ats or ())))]
+    edge_only = [company for company in companies
+                 if company["ats_type"] == "psu" and company.get("psu_runner") == EDGE_ONLY]
+    summary["edge_only"] = len(edge_only)
+    companies = [company for company in companies if company not in edge_only]
     companies.sort(key=lambda company: company["id"] not in also_ids)  # stable: the others keep their order
     # Decided once per company (with one "now"), so the count and the list always agree.
     now_for_skip = now or datetime.now(timezone.utc)
-    skipped = [company for company in companies if checked_by_edge_recently(company, backup_minutes, now_for_skip)]
+    skipped = [company for company in companies if checked_by_edge_recently(
+        company, psu_backup_minutes if company["ats_type"] == "psu" else backup_minutes, now_for_skip)]
     skipped_ids = {id(company) for company in skipped}
     summary["skipped_recent"] = sum(company["ats_type"] == "workday" for company in skipped)
     summary["skipped_recent_psu"] = sum(company["ats_type"] == "psu" for company in skipped)
     if skipped:
-        log.info("Skipping %d Workday and %d government companies the Supabase checkers checked in the last %d min",
-                 summary["skipped_recent"], summary["skipped_recent_psu"], backup_minutes)
+        log.info("Skipping %d Workday and %d government companies the Supabase checkers checked in the last %d / %d min",
+                 summary["skipped_recent"], summary["skipped_recent_psu"], backup_minutes, psu_backup_minutes)
     companies = [company for company in companies if id(company) not in skipped_ids]
     government = psu.in_turn([company for company in companies if company["ats_type"] == "psu"])
     stop_at = float("inf")

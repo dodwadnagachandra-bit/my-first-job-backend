@@ -152,16 +152,18 @@ DEFAULT_WORKDAY_BACKUP_MINUTES = 45
 
 
 def load_workday_backup_minutes():
-    """WORKDAY_BACKUP_MINUTES: a run skips a Workday or government (PSU) company that a Supabase Edge checker
-    (workday-checker, psu-checker) fully checked within this many minutes (the PC is then only the backup).
-    0 = never skip. Default 45; a wrong value gives the default. (The name is older than the PSU checker.)"""
+    """WORKDAY_BACKUP_MINUTES: a run skips a Workday company that the Supabase Edge checker (workday-checker) fully
+    checked within this many minutes (the PC is then only the backup). 0 = never skip. Default 45; a wrong value gives
+    the default."""
     load_dotenv()
-    text = os.environ.get("WORKDAY_BACKUP_MINUTES", "").strip()
-    if not text:
-        return DEFAULT_WORKDAY_BACKUP_MINUTES
-    try:
-        return max(int(text), 0)
-    except ValueError:
-        logging.getLogger("watcher").warning(
-            "WORKDAY_BACKUP_MINUTES=%r is not a whole number; using %d", text, DEFAULT_WORKDAY_BACKUP_MINUTES)
-        return DEFAULT_WORKDAY_BACKUP_MINUTES
+    return _whole_number("WORKDAY_BACKUP_MINUTES", DEFAULT_WORKDAY_BACKUP_MINUTES, 0)
+
+
+DEFAULT_PSU_BACKUP_MINUTES = 120
+
+
+def load_psu_backup_minutes():
+    """PSU_BACKUP_MINUTES: the same for government (PSU) companies and psu-checker, which checks each about once an
+    hour (Workday companies: every half hour). 0 = never skip. Default 120, so one missed turn is no reason yet."""
+    load_dotenv()
+    return _whole_number("PSU_BACKUP_MINUTES", DEFAULT_PSU_BACKUP_MINUTES, 0)

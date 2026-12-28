@@ -8,7 +8,8 @@ from datetime import datetime, timezone
 
 from .models import Job
 from .psu_download import PSU_FOLDER, download, new_session, read_pdf, save_pdf
-from .psu_page import SESSION_LINK, find_advert_pdf, find_notices, page_text
+from .psu_lists import read_hint, read_page
+from .psu_page import SESSION_LINK, find_advert_pdf, page_text
 from .psu_rules import has_passed, read_last_date, summarise, with_last_date
 
 log = logging.getLogger("watcher")
@@ -21,15 +22,20 @@ MAX_LETTERS = 200_000  # of a page
 DELAY_SECONDS = 1.0
 SCANNED = "The notice is a scanned PDF without readable text: open it to see the details"
 NOTHING_FOUND = "Open the notice to see the details"
+NO_NOTICES = "no-open-notices"
 TRIED_FILE = PSU_FOLDER / "last_tried.json"  # company id -> when we last tried it, also when that failed
 
 
 def fetch_psu(slug, fetch_filter=None, cutoff=None):
-    """slug = full URL of the notice page. fetch_filter = extra regex the title must match."""
+    """slug = full URL of the notice page. fetch_filter = extra regex the title must match, or a hint (psu_lists.py)."""
     url, content = download(slug)
-    notices = find_notices(content.decode("utf-8", "replace"), url, fetch_filter)
+    notices, readable = read_page(content.decode("utf-8", "replace"), url, fetch_filter)
+    if not notices and readable:
+        # Never stored: only tells the checker that the empty list is real, so notices that left it can be closed.
+        return [Job(external_id=NO_NOTICES, title="", location="", url=slug, unverified=True)]
+    # A notice without its own link has nothing to open: only the page can be shown.
     return [Job(external_id=notice.external_id, title=notice.title, location="", url=notice.url,
-                last_date=notice.last_date) for notice in notices]
+                last_date=notice.last_date, details=None if notice.has_document else NOTHING_FOUND) for notice in notices]
 
 
 def _last_tried():
@@ -101,8 +107,9 @@ def add_details(jobs, page_url, now, stop_at=float("inf"), last_try=False):
     result = []
     for job in jobs:
         details, last_date = job.details, job.last_date
-        # A notice the page itself shows as closed is not worth opening.
-        if not has_passed(last_date, now) and opened < MAX_DOCUMENTS and time.monotonic() < stop_at:
+        # A notice the page itself shows as closed is not worth opening; one without a link has its details already.
+        not_read = not with_last_date(details, None)
+        if not_read and not has_passed(last_date, now) and opened < MAX_DOCUMENTS and time.monotonic() < stop_at:
             if opened:
                 time.sleep(DELAY_SECONDS)
             opened += 1
@@ -119,7 +126,11 @@ def add_details(jobs, page_url, now, stop_at=float("inf"), last_try=False):
 
 
 def _ready_to_save(job, page_url):
-    url = page_url if SESSION_LINK.search(job.url) else job.url  # such a link stops working after a while
+    url = job.url
+    if SESSION_LINK.search(url):  # such a link stops working after a while
+        url = page_url
+    elif "#" in job.external_id:  # the id is 'page#title' because the site has no lasting link for this notice
+        url = job.external_id.split("#")[0]
     return replace(job, url=url, details=with_last_date(job.details, job.last_date) or None, last_date=job.last_date or None)
 
 
@@ -149,19 +160,34 @@ def _look_again(fetched, stored, page_url, now, stop_at):
     return changed + add_details(without_details, page_url, now, stop_at, last_try=True), reopened
 
 
-def complete(result, fetched, stored, page_url, now, stop_at=float("inf")):
+def _moved_up(fetched, stored):
+    """Ids at the end of a list that shows only its first notices, below every one we know: old ones that moved up
+    because a newer one was taken off the page. New notices are added at the top."""
+    known = [i for i, job in enumerate(fetched) if stored.get(job.external_id, {}).get("is_open")]
+    return {job.external_id for job in fetched[known[-1] + 1:]} if known else set()
+
+
+def complete(result, fetched, stored, page_url, now, stop_at=float("inf"), fetch_filter=None):
     """Finish the result of a check: open new notices, look again at known ones, and do not alert for closed ones.
 
     stored = the notices in the database: external_id -> row with is_open, details and last_date.
     """
+    hint = read_hint(fetch_filter)
+    if "keep" in hint:  # the list shows only its newest entries: not on it does not mean closed
+        result.closed_ids = {notice_id for notice_id in result.closed_ids
+                             if not stored[notice_id]["last_date"] or has_passed(stored[notice_id]["last_date"], now)}
     stop_at = min(stop_at, time.monotonic() + MAX_TOTAL_SECONDS)
     alert_ids = {job.external_id for job in result.to_notify}
+    if "first" in hint:
+        alert_ids -= _moved_up(fetched, stored)
     new = [job for job in result.to_store if not stored.get(job.external_id, {}).get("is_open")]
     new = add_details(new, page_url, now, stop_at)
     for i, job in enumerate(new):
         row = stored.get(job.external_id)  # a notice that had left the page and is back: keep what we knew
         if row:
             old_date = None if has_passed(row["last_date"], now) else row["last_date"]
+            if not (job.last_date and row["last_date"] and job.last_date > row["last_date"]):
+                alert_ids.discard(job.external_id)  # it was only away for a while (a half-loaded page): open again, quietly
             job = replace(job, details=job.details or row["details"], last_date=job.last_date or old_date)
             new[i] = _ready_to_save(job, page_url)
     known, reopened = _look_again(fetched, stored, page_url, now, stop_at)
