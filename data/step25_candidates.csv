@@ -1,0 +1,282 @@
+company,group,result,switch_on_group,notices_seen,with_last_date_on_page,open_now,documents_opened,documents_with_facts,runs_on,website,page,hint,note
+State Bank of India (SBI),Banks,added,1,9,9,4,4,4,Supabase + PC,https://sbi.co.in/,https://sbi.co.in/web/careers/current-openings,not:^download,
+IBPS (common bank exams),Banks,added,1,11,11,10,10,0,Supabase + PC,https://ibps.in/,https://www.ibps.in/index.php/recruitment,box:.detail-section ;; title:.detail-first-heading+.detail-second-heading ;; last:.detail-heading,"also carries registrations of blocked banks and some PSUs (seen: Canara, RCF, NABARD, IPPB, SBI, Bank of Maharashtra); its connection failed in one of several tries"
+Punjab National Bank (PNB),Banks,added,1,3,0,3,0,0,Supabase + PC,https://pnb.bank.in/,https://pnb.bank.in/Recruitments.aspx,box:span#ContentPlaceHolder1_rptGrid_lblName_ ;; link:no ;; not:allotted,"the documents are behind buttons, so the app shows the notice page; no last date"
+Bank of Baroda,Banks,waits,,2,0,,,,,https://bankofbaroda.bank.in/,https://bankofbaroda.bank.in/career/current-opportunities,,the openings are not in the page as text or links; no public list found
+Bank of India,Banks,blocked,,,,,,,,https://bankofindia.bank.in/,https://bankofindia.bank.in/career,,403 to scripts
+Canara Bank,Banks,added,1,4,0,4,4,0,Supabase + PC,https://canarabank.bank.in/,https://www.canarabank.bank.in/pages/recruitment,,
+Union Bank of India,Banks,added,1,8,0,7,6,3,Supabase + PC,https://unionbankofindia.bank.in/,https://www.unionbankofindia.bank.in/en/common/recruitment,not:^click here|^extension of last date ;; first:8 ;; keep:yes,
+Indian Bank,Banks,added,1,8,0,5,6,3,PC only (Supabase cannot open the site),https://indianbank.bank.in/,https://indianbank.bank.in/en/career,not:doctor|^detail advertisement$|reserve list|corrected ;; first:8 ;; keep:yes,
+Indian Overseas Bank,Banks,added,1,6,0,1,6,5,Supabase + PC,https://iob.bank.in/,https://www.iob.bank.in/Careers,not:notification on remote ;; first:6 ;; keep:yes,
+UCO Bank,Banks,added,1,8,0,8,6,2,Supabase + PC,https://uco.bank.in/,https://www.uco.bank.in/en/job-opportunities,not:^click here|^notice exam ;; first:8 ;; keep:yes,
+Central Bank of India,Banks,waits,,11,0,,,,,https://centralbank.bank.in/,https://centralbank.bank.in/en/recruitments,,the site times out in most tries (PC and Deno): it would fail in most checks; look again later
+Bank of Maharashtra,Banks,not reachable now,,,,,,,,https://bankofmaharashtra.bank.in/,https://bankofmaharashtra.bank.in/current-openings,,time-out at every try; partly through IBPS
+Punjab and Sind Bank,Banks,added,1,8,0,6,6,3,Supabase + PC,https://punjabandsind.bank.in/,https://punjabandsind.bank.in/content/recruitment,not:extension ;; first:8 ;; keep:yes,
+India Post Payments Bank,Banks,added,1,2,0,2,2,1,Supabase + PC,https://ippbonline.bank.in/,https://ippbonline.bank.in/web/ippb/current-openings,box:.data ;; title:.career-head-title,
+Reserve Bank of India (RBI),Finance and regulators,blocked,,,,,,,,https://opportunities.rbi.org.in/,https://opportunities.rbi.org.in/,,bot check (script challenge); the old page on rbi.org.in is gone
+NABARD,Finance and regulators,not reachable now,,,,,,,,https://www.nabard.org/,https://www.nabard.org/,,time-out at every try; seen through IBPS
+SIDBI,Finance and regulators,waits,,0,,,,,,https://www.sidbi.in/,https://www.sidbi.in/en/careers,,the table is filled by a script; no public list found
+EXIM Bank,Finance and regulators,added,1,6,0,4,6,4,Supabase + PC,https://eximbankindia.in/,https://www.eximbankindia.in/careers,first:6 ;; keep:yes,
+National Housing Bank,Finance and regulators,added,1,3,0,0,3,3,Supabase + PC,https://nhb.org.in/,https://www.nhb.org.in/oppurtunitiesnhb/,,
+NaBFID,Finance and regulators,added,1,6,0,1,6,5,Supabase + PC,https://nabfid.org/,https://nabfid.org/careers,,
+SEBI,Finance and regulators,added,1,4,0,4,4,0,Supabase + PC,https://sebi.gov.in/,https://www.sebi.gov.in/sebiweb/about/AboutAction.do?doVacancies=yes,,
+IRDAI,Finance and regulators,waits,,4,0,,,,,https://irdai.gov.in/,https://irdai.gov.in/notifications/vacancies,,"the reader works on the saved page (1 opening), but the site timed out in the last two tries; look again later"
+PFRDA,Finance and regulators,added,1,1,0,1,1,1,Supabase + PC,https://pfrda.org.in/,https://www.pfrda.org.in/get-to-know/careers/vacancies,box:.basic-card ;; title:h2,
+IFSCA,Finance and regulators,added,1,1,0,1,1,0,Supabase + PC,https://ifsca.gov.in/,https://ifsca.gov.in/Career/Index?MId=2-DsiKaFzcA=,,
+LIC,Finance and regulators,added,1,1,0,1,1,0,Supabase + PC,https://licindia.in/,https://licindia.in/careers,,
+LIC Housing Finance,Finance and regulators,"no openings now, cannot be tested",,1,0,,,,,https://www.lichousing.com/,https://www.lichousing.com/careers,,"only loan links, no openings now"
+GIC Re,Finance and regulators,added,1,2,0,2,2,0,Supabase + PC,https://gicre.in/,https://www.gicre.in/en/people-resources/career-en,not:registration link|link to training|hindi notification|\b2025$,
+New India Assurance,Finance and regulators,added,1,2,0,2,1,0,Supabase + PC,https://newindia.co.in/,https://www.newindia.co.in/recruitment/list,,
+United India Insurance,Finance and regulators,added,1,5,0,4,5,3,Supabase + PC,https://uiic.co.in/,https://uiic.co.in/web/careers/recruitment,not:^recruitment training,
+National Insurance,Finance and regulators,added,1,8,0,7,6,3,Supabase + PC,https://nationalinsurance.nic.co.in/,https://nationalinsurance.nic.co.in/recruitment,first:8 ;; keep:yes,
+Oriental Insurance,Finance and regulators,waits,,0,,,,,,https://orientalinsurance.org.in/,https://orientalinsurance.org.in/web/guest/careers,,the list is behind a script with a captcha
+Agriculture Insurance Company,Finance and regulators,waits,,0,,,,,,https://www.aicofindia.com/,https://www.aicofindia.com/career,,the page is built by JavaScript; no public list found
+IREDA,Finance and regulators,added,3,1,1,0,0,0,Supabase + PC,https://ireda.in/,https://www.ireda.in/IredaWebPortal/careers,,
+IRFC,Finance and regulators,added,3,2,0,1,2,2,Supabase + PC,https://irfc.co.in/,https://irfc.co.in/page/active-jobs,,
+HUDCO,Finance and regulators,waits,,2,0,,,,,https://hudco.org.in/,https://hudco.org.in/careers,,one Hindi link that says only 'view advertisement': no title to show
+REC,Finance and regulators,waits,,1,0,,,,,https://recindia.com/,https://recindia.com/careers,,titles say only 'detailed advertisement PDF': nothing tells the post
+PFC,Finance and regulators,waits,,0,,,,,,https://pfcindia.co.in/,https://pfcindia.co.in/,,the page is built by JavaScript; its list address answers 404
+NPCI,Finance and regulators,blocked,,,,,,,,https://www.npci.org.in/,https://www.npci.org.in/careers,,403 to scripts
+CCI (competition),Finance and regulators,waits,,10,7,,,,,https://www.cci.gov.in/,https://www.cci.gov.in/,,"only the home page shows vacancies, mixed with other notices"
+TRAI,Finance and regulators,added,3,0,0,0,0,0,Supabase + PC,https://trai.gov.in/,https://trai.gov.in/vacancies,not:^date of release,"on the test day only a deputation post, which is left out"
+CERC,Finance and regulators,waits,,23,16,,,,,https://cercind.gov.in/,https://cercind.gov.in/vacancy_hin.html,,"the reader works on the saved page, but the site cut the connection in the last two tries and Deno refuses its certificate chain; many old notices"
+Indian Navy,Defence and uniformed,added,1,4,2,2,2,2,Supabase + PC,https://joinindiannavy.gov.in/,https://www.joinindiannavy.gov.in/en/page/current-events,online application|entry|recruitment ;; not:- closed|^(?:avr|ssr) \(apprentice,
+Indian Army (officer entries),Defence and uniformed,added,1,7,0,7,5,2,Supabase + PC,https://joinindianarmy.nic.in/,https://www.joinindianarmy.nic.in/n/officers-notifications.htm,not:^(?:flash|officers selection|rally notifications|recruitment in indian army|officers entry),
+Indian Air Force (AFCAT),Defence and uniformed,added,1,1,0,1,1,1,Supabase + PC,https://afcat.edcil.co.in/,https://afcat.edcil.co.in/,^notification,
+Indian Air Force (Agniveervayu),Defence and uniformed,added,1,1,0,1,1,1,Supabase + PC,https://iafrecruitment.edcil.co.in/,https://iafrecruitment.edcil.co.in/agniveervayu,,
+Indian Coast Guard,Defence and uniformed,added,1,0,0,0,0,0,PC only (Supabase cannot open the site),https://indiancoastguard.gov.in/,https://indiancoastguard.gov.in/recruitment,,"0 openings: on the test day only deputation or board-level posts, which are left out"
+BSF,Defence and uniformed,added,1,1,0,1,1,0,Supabase + PC,https://rectt.bsf.gov.in/,https://rectt.bsf.gov.in/recruitment,,
+CRPF,Defence and uniformed,added,1,4,0,4,4,4,Supabase + PC,https://crpf.gov.in/,https://rect.crpf.gov.in/,,
+CISF,Defence and uniformed,added,1,1,0,0,0,0,Supabase + PC,https://cisf.gov.in/,https://cisfrectt.cisf.gov.in/,box:.lp-alert-item ;; title:.lp-alert__title ;; id:title ;; not:revision of vacanc,
+ITBP,Defence and uniformed,added,1,0,0,0,0,0,Supabase + PC,https://recruitment.itbpolice.nic.in/,https://recruitment.itbpolice.nic.in/,,no openings on the test day; the page says so
+SSB (Sashastra Seema Bal),Defence and uniformed,added,1,12,12,1,0,0,Supabase + PC,https://ssb.gov.in/,https://recruitment.ssb.gov.in/advertisementsUrl,box:tr ;; title:3 ;; link:no,
+Assam Rifles,Defence and uniformed,blocked,,,,,,,,https://www.assamrifles.gov.in/,https://www.assamrifles.gov.in/,,list only by a POST request (outside the allowed plain GET)
+NSG,Defence and uniformed,blocked,,,,,,,,https://www.nsg.gov.in/,https://www.nsg.gov.in/,,certificate is for another name
+Border Roads Organisation,Defence and uniformed,waits,,8,0,,,,,https://bro.gov.in/,https://bro.gov.in/recruitment-activities,,nearly only results in Hindi; the few notices are old
+Military Engineer Services,Defence and uniformed,waits,,2,0,,,,,https://mes.gov.in/,https://mes.gov.in/pers/recruitment/advertisement-circulars,,"no current notice on the page, only general headings"
+HAL,Defence production,blocked,,,,,,,,https://hal-india.co.in/,https://hal-india.co.in/,,"its job list needs a POST request, the other address answers 403"
+Bharat Dynamics (BDL),Defence production,added,1,3,0,3,3,1,Supabase + PC,https://bdl-india.in/,https://bdl-india.in/recruitments,,
+DRDO RAC (scientists),Defence production,added,2,1,0,1,1,1,Supabase + PC,https://rac.gov.in/,https://rac.gov.in/,not:^ongoing|^requirement of valid,
+Munitions India,Defence production,added,2,3,0,2,3,2,Supabase + PC,https://munitionsindia.in/,https://munitionsindia.in/career/,,
+Armoured Vehicles Nigam (ordnance factories),Defence production,added,2,2,0,2,2,1,Supabase + PC,https://avnl.co.in/,https://ddpdoo.gov.in/en/main/vacancies,,
+AWEIL (ordnance factories),Defence production,added,2,4,0,2,4,4,Supabase + PC,https://aweil.in/,https://www.aweil.in/career?lang=en,,
+Yantra India,Defence production,added,2,2,0,2,1,0,Supabase + PC,https://yantraindia.co.in/,https://yantraindia.co.in/en/career,,
+India Optel,Defence production,added,2,4,0,4,4,4,Supabase + PC,https://indiaoptel.in/,https://indiaoptel.in/current-advertisements,,
+Gliders India,Defence production,"no openings now, cannot be tested",,0,,,,,,https://glidersindia.in/,https://glidersindia.in/careers?lang=en,,no openings now
+Troop Comforts,Defence production,"no openings now, cannot be tested",,0,,,,,,https://troopcomfortslimited.co.in/,https://troopcomfortslimited.co.in/career/,,page says no active vacancies
+Mazagon Dock (executives),Defence production,added,1,0,0,0,0,0,Supabase + PC,https://mazagondock.in/,https://mazagondock.in/English/career/Career-Executives,not:^important info,"0 openings: on the test day only deputation or board-level posts, which are left out; workers and apprentices are two more pages below"
+GRSE,Defence production,added,1,16,14,1,2,1,Supabase + PC,https://grse.in/,https://grse.in/career/,box:.job ;; title:.auto-style-3 ;; not:^detailed_,
+Goa Shipyard,Defence production,added,2,8,0,6,5,5,PC only (Supabase cannot open the site),https://goashipyard.in/,https://goashipyard.in/notice-board/career/advertisement,not:^selection for the post|hindi version ;; first:8 ;; keep:yes,
+Cochin Shipyard,Defence production,added,1,23,23,0,0,0,Supabase + PC,https://cochinshipyard.in/,https://cochinshipyard.in/careersummary/career_locations/1,not:^SAP,
+Hindustan Shipyard,Defence production,waits,,0,,,,,,https://www.hslvizag.in/,https://www.hslvizag.in/content/35/,,the page opens nearly empty (JavaScript)
+UPSC,Recruiting bodies,added,1,4,4,0,0,0,Supabase + PC,https://upsc.gov.in/,https://www.upsc.gov.in/active-examinations/,box:.exam-card-link ;; title:h3 ;; not:\(main\),
+SSC (Staff Selection Commission),Recruiting bodies,added,1,0,0,0,0,0,Supabase + PC,https://ssc.gov.in/,"https://ssc.gov.in/api/general-website/portal/records?page=1&limit=20&contentType=notice-boards&key=createdAt&order=DESC&isAttachment=true&language=english&attributes=id,headline,examId,contentType,startDate,endDate,language,createdAt","json:title=headline, last=endDate, date=createdAt, file=attachments.path, base=https://ssc.gov.in/api/attachment/ ;; ^\W*(?:notice of|notification for recruitment|advertisement|filling up|recruitment of)\b ;; keep:yes",public JSON list; 0 openings among its newest 20 entries on the test day (all results); older pages of the list show that exam notices match
+Railway Recruitment Boards (RRB),Recruiting bodies,added,1,1,0,1,0,0,Supabase + PC,https://rrb.indianrailways.gov.in/,https://rrb.indianrailways.gov.in/bengaluru,box:li ;; take:\((\d\d/20\d\d)\)\s+(?:Indicative Notice|Notification) ;; say:Railway Recruitment Boards (RRB): recruitment notice CEN {} ;; days:45 ;; link:no,"one page for all boards (Bengaluru's site); only the notice number (CEN) is known, the app shows the page"
+"RRB old sites (Chandigarh, Mumbai, Chennai, Kolkata, Ranchi and others)",Recruiting bodies,blocked,,,,,,,,https://www.rrbcdg.gov.in/,https://www.rrbcdg.gov.in/,,"secure connection refused, expired certificate or time-out; replaced by the common site"
+"Home Ministry (MHA, Intelligence Bureau)",Recruiting bodies,added,1,0,0,0,0,0,Supabase + PC,https://mha.gov.in/,https://www.mha.gov.in/vacancies,box:.vacanciesBox ;; title:.vacanciesTitle,"0 openings: on the test day only deputation or board-level posts, which are left out"
+PESB,Recruiting bodies,left out,,,,,,,,https://pesb.gov.in/,https://pesb.gov.in/Home/AdvertisVacancy,,only board-level posts of PSUs
+NTA,Recruiting bodies,left out,,,,,,,,https://nta.ac.in/,https://nta.ac.in/,,"mostly entrance exams, not jobs"
+ICMR,Recruiting bodies,added,3,9,2,9,8,1,Supabase + PC,https://icmr.gov.in/,https://www.icmr.gov.in/employment-opportunities,,
+ICAR (ASRB),Recruiting bodies,not reachable now,,,,,,,,https://www.asrb.org.in/,https://www.asrb.org.in/,,time-out
+ESIC,Recruiting bodies,added,3,1,0,1,1,1,Supabase + PC,https://esic.gov.in/,https://www.esic.gov.in/recruitments,,
+EPFO,Recruiting bodies,no readable recruitment page found,,,,,,,,https://www.epfindia.gov.in/,https://www.epfindia.gov.in/,,no readable recruitment page found
+India Post,Recruiting bodies,added,1,2,0,2,0,0,Supabase + PC,https://indiapost.gov.in/,https://www.indiapost.gov.in/vacancies/recruitments,box:div.gap-y-2 ;; title:p ;; days:60 ;; link:no,
+Food Corporation of India,Recruiting bodies,blocked,,,,,,,,https://fci.gov.in/,https://fci.gov.in/en/recruitments,,list needs signed requests
+"Railway Recruitment Cell, Western Railway",Railways and metros,added,2,2,0,2,1,0,Supabase + PC,https://rrc-wr.com/,https://www.rrc-wr.com/,^notification for,
+RRC East Coast Railway,Railways and metros,waits,,41,0,,,,,https://www.rrcbbs.org.in/,https://www.rrcbbs.org.in/,,nearly only internal exams for railway staff
+RRC Northeast Frontier Railway,Railways and metros,waits,,13,0,,,,,https://nfr.indianrailways.gov.in/,https://nfr.indianrailways.gov.in/offerings/vacancies/preview/374,,mostly results; openings cannot be told apart safely
+RRC Northern Railway,Railways and metros,blocked,,,,,,,,https://www.rrcnr.org/,https://www.rrcnr.org/,,403 to scripts
+RRC North Central Railway,Railways and metros,blocked,,,,,,,,https://www.rrcpryj.org/,https://www.rrcpryj.org/,,403 to scripts
+RRC Central Railway,Railways and metros,waits,,0,,,,,,https://rrccr.com/,https://rrccr.com/Home/Home,,no notice found in the page
+RRC Eastern Railway,Railways and metros,waits,,0,,,,,,https://rrcer.org/,https://rrcer.org/,,no notice found in the page
+RRC Southern Railway,Railways and metros,no readable recruitment page found,,,,,,,,https://sr.indianrailways.gov.in/,https://sr.indianrailways.gov.in/,,no readable notice list found
+RRC South Central Railway,Railways and metros,no readable recruitment page found,,,,,,,,https://scr.indianrailways.gov.in/,https://scr.indianrailways.gov.in/offerings/vacancies,,no readable notice list found
+RRC South Western Railway,Railways and metros,no readable recruitment page found,,,,,,,,https://swr.indianrailways.gov.in/,https://swr.indianrailways.gov.in/offerings/vacancies,,only links to further menus
+Integral Coach Factory,Railways and metros,added,2,5,0,4,5,2,Supabase + PC,https://icf.indianrailways.gov.in/,https://pb.icf.gov.in/,not:mandapam,
+Rail Coach Factory,Railways and metros,no readable recruitment page found,,,,,,,,https://rcf.indianrailways.gov.in/,https://rcf.indianrailways.gov.in/,,only social media posts found
+Rail Wheel Factory,Railways and metros,no readable recruitment page found,,,,,,,,https://rwf.indianrailways.gov.in/,https://rwf.indianrailways.gov.in/,,no readable notice list found
+Banaras Locomotive Works,Railways and metros,no readable recruitment page found,,,,,,,,https://blw.indianrailways.gov.in/,https://blw.indianrailways.gov.in/,,no readable notice list found
+IRCTC,Railways and metros,added,2,6,0,4,6,4,Supabase + PC,https://irctc.com/,https://www.irctc.com/new-openings.php,first:6 ;; keep:yes,
+IRCON (contract posts),Railways and metros,added,2,5,0,4,5,5,Supabase + PC,https://ircon.org/,https://www.ircon.org/career-ircon/contract-employment,first:5 ;; keep:yes,
+RVNL,Railways and metros,added,2,7,7,7,7,1,Supabase + PC,https://rvnl.org/,https://rvnl.org/RVNL_cms/frontend/getJobData/en,"json:title=subject, last=closing_date, date=issue_date, file=career_file, base=https://rvnl.org/RVNL_cms/uploads/careers/",
+RITES,Railways and metros,not reachable now,,,,,,,,https://www.rites.com/,https://www.rites.com/Career,,time-out at every try
+RailTel,Railways and metros,added,1,15,0,15,3,0,Supabase only (the PC cannot open the site),https://railtel.in/,https://www.railtel.in/careers.html,first:8 ;; keep:yes,"scanned PDFs without text, so no last date; the newest 8 of 133 entries"
+CONCOR,Railways and metros,waits,,0,,,,,,https://concorindia.co.in/,https://concorindia.co.in/,,the page is built by JavaScript; its list address answers 404
+DFCCIL,Railways and metros,added,2,0,0,0,0,0,Supabase + PC,https://dfccil.com/,https://dfccil.com/Carrer/index?Id=1,,no openings on the test day
+CRIS,Railways and metros,waits,,154,0,,,,,https://cris.org.in/,https://cris.org.in/loadpage?page=indexcareer,,"154 entries, mostly old and only for government staff (deputation), without dates"
+Konkan Railway,Railways and metros,waits,,3,0,,,,,https://konkanrailway.com/,https://konkanrailway.com/hi/pages/viewpage/current_notifications,,Hindi lists of candidates and results; openings cannot be told apart safely
+NHSRCL (bullet train),Railways and metros,added,2,3,3,3,3,3,Supabase + PC,https://nhsrcl.in/,https://www.nhsrcl.in/vacancy-notice.aspx,box:.vacancy-card ;; title:.vacancy-title,
+NCRTC (RRTS),Railways and metros,no readable recruitment page found,,,,,,,,https://ncrtc.in/,https://ncrtc.in/,,recruitment page not found
+Delhi Metro (DMRC),Railways and metros,blocked,,,,,,,,https://www.delhimetrorail.com/,https://www.delhimetrorail.com/career,,its list address answers 403
+Bangalore Metro (BMRCL),Railways and metros,"no openings now, cannot be tested",,0,,,,,,https://english.bmrc.co.in/,https://english.bmrc.co.in/career/,,page says no data found
+Chennai Metro (CMRL),Railways and metros,added,2,9,8,3,4,3,Supabase + PC,https://chennaimetrorail.org/,https://chennaimetrorail.org/job-notifications/,,
+Hyderabad Metro,Railways and metros,no readable recruitment page found,,,,,,,,https://www.hmrl.co.in/,https://www.hmrl.co.in/,,recruitment page not found
+Kochi Metro,Railways and metros,added,2,0,0,0,0,0,Supabase + PC,https://kochimetro.org/,https://kochimetro.org/careers/kmrl_vacancy.php?vac_type=jobs&company=KMRL,not:^internship @,only internships on the test day (left out)
+Kolkata Metro (KMRCL),Railways and metros,blocked,,,,,,,,https://www.kmrc.in/,https://www.kmrc.in/,,bot check
+Gujarat Metro,Railways and metros,added,2,15,15,0,0,0,Supabase + PC,https://gujaratmetrorail.com/,https://www.gujaratmetrorail.com/careers/,first:15 ;; keep:yes,"the newest 15 of 64, all closed on the test day"
+Maha Metro,Railways and metros,waits,,30,1,,,,,https://www.mahametro.org/,https://www.mahametro.org/Career.aspx,,"2.3 MB page: too much computing for one Supabase call, and poor titles"
+Mumbai Metro Operation,Railways and metros,waits,,44,0,,,,,https://www.mmmocl.co.in/,https://www.mmmocl.co.in/careers,,36 undated notices of several years would show as open; nothing on the page tells which are old
+Mumbai Metro (MMRC),Railways and metros,waits,,0,,,,,,https://mmrcl.com/,https://mmrcl.com/en/careers,,the page is built by JavaScript; no public list found
+UP Metro,Railways and metros,waits,,0,,,,,,https://www.upmetrorail.com/,https://www.upmetrorail.com/career,,no notice found in the page
+ONGC,Oil and gas,added,1,6,1,2,5,3,Supabase + PC,https://ongcindia.com/,https://ongcindia.com/web/eng/career/recruitment-notice,not:mentors,
+IOCL,Oil and gas,blocked,,,,,,,,https://iocl.com/,https://iocl.com/latest-job-opening,,bot check
+BPCL,Oil and gas,added,1,3,1,2,2,2,Supabase + PC,https://bharatpetroleum.in/,https://www.bharatpetroleum.in/careers/current-openings,,
+GAIL,Oil and gas,not reachable now,,,,,,,,https://careers.gail.co.in/,https://careers.gail.co.in/,,server error 500; no other readable page found
+Oil India,Oil and gas,added,1,2,2,2,2,1,Supabase + PC,https://oil-india.com/,https://www.oil-india.com/advertisement-list,box:tr ;; title:2,
+Engineers India (EIL),Oil and gas,added,1,1,0,1,1,1,Supabase + PC,https://engineersindia.com/,https://recruitment.eil.co.in/,not:^associate,
+MRPL,Oil and gas,not reachable now,,,,,,,,https://www.mrpl.co.in/,https://www.mrpl.co.in/,,server error 503
+CPCL,Oil and gas,added,2,4,0,1,4,3,Supabase + PC,https://cpcl.co.in/,https://www.cpcl.co.in/company/people/careers/,,
+Numaligarh Refinery,Oil and gas,"no openings now, cannot be tested",,0,,,,,,https://portal2.nrl.co.in/,https://portal2.nrl.co.in/onlineapp/Home/CurrentOpenings,,no openings now
+Balmer Lawrie,Oil and gas,"no openings now, cannot be tested",,2,0,,,,,https://www.balmerlawrie.com/,https://www.balmerlawrie.com/careers/current-openings,,"only fixed links, no openings seen"
+Bharat PetroResources,Oil and gas,not reachable now,,,,,,,,https://www.bharatpetroresources.com/,https://www.bharatpetroresources.com/,,server error 522
+Coal India,Coal and power,added,1,6,0,4,6,3,Supabase + PC,https://coalindia.in/,https://www.coalindia.in/career-cil/jobs-coal-india/,not:regular executive cadre ;; first:6 ;; keep:yes,
+SECL,Coal and power,added,2,3,0,2,3,1,Supabase + PC,https://secl-cil.in/,https://secl-cil.in/jobs_secl,not:PESB,
+MCL,Coal and power,added,2,1,0,1,1,0,Supabase + PC,https://mahanadicoal.in/,https://www.mahanadicoal.in/Careers,,
+WCL,Coal and power,no readable recruitment page found,,,,,,,,https://www.westerncoal.in/,https://www.westerncoal.in/,,recruitment page not found
+NCL,Coal and power,waits,,0,,,,,,https://www.nclcil.in/,https://www.nclcil.in/,,the page is built by JavaScript; its list address answers 404
+CCL,Coal and power,blocked,,,,,,,,https://www.centralcoalfields.in/,https://www.centralcoalfields.in/,,bot check
+BCCL,Coal and power,blocked,,,,,,,,https://www.bcclweb.in/,https://www.bcclweb.in/,,its list address answers 403
+ECL,Coal and power,not reachable now,,,,,,,,https://www.easterncoal.nic.in/,https://www.easterncoal.nic.in/,,time-out
+CMPDI,Coal and power,no readable recruitment page found,,,,,,,,https://www.cmpdi.co.in/,https://www.cmpdi.co.in/en,,no readable notice list found
+Singareni Collieries,Coal and power,no readable recruitment page found,,,,,,,,https://scclmines.com/,https://scclmines.com/scclnew/careersDep.asp,,no readable notice list found
+NLC India,Coal and power,no readable recruitment page found,,,,,,,,https://www.nlcindia.in/,https://www.nlcindia.in/website/en/,,the site has no career link that can be read; guessed addresses give 404
+NHPC,Coal and power,added,1,7,0,6,6,5,Supabase + PC,https://nhpcindia.com/,https://www.nhpcindia.com/welcome/language/en/job,,
+SJVN,Coal and power,added,2,1,1,1,1,0,Supabase + PC,https://sjvn.nic.in/,https://sjvn.nic.in/en/current-job,box:.views-row ;; title:th,
+THDC,Coal and power,"no openings now, cannot be tested",,0,,,,,,https://thdc.co.in/,https://thdc.co.in/en/career/new-job-opening,,page says no job available
+NEEPCO,Coal and power,waits,,0,,,,,,https://neepco.co.in/,https://neepco.co.in/,,the page is built by JavaScript; its list addresses answer 404
+Damodar Valley Corporation (DVC),Coal and power,added,2,4,0,1,4,4,Supabase + PC,https://dvc.gov.in/,https://www.dvc.gov.in/cms-web/recruitment-notices,not:^new recruitment notice|extension of date|^notice for interview|^upcoming,
+NPCIL,Coal and power,added,1,2,0,2,2,2,Supabase + PC,https://npcil.nic.in/,https://www.npcil.nic.in/Content/289_1_Opportunities.aspx,box:tr ;; title:3 ;; last:4 ;; days:90 ;; recruit|appoint|engage|interview|trainee|apprentic,
+BHAVINI,Coal and power,blocked,,,,,,,,https://www.bhavini.nic.in/,https://www.bhavini.nic.in/,,certificate is for another name
+GRID-INDIA,Coal and power,waits,,0,,,,,,https://grid-india.in/,https://grid-india.in/,,the page is built by JavaScript; its list address answers 404
+SECI,Coal and power,added,2,17,17,3,0,0,Supabase + PC,https://seci.co.in/,https://www.seci.co.in/jobs,box:tr ;; title:1 ;; link:no,
+EESL,Coal and power,no readable recruitment page found,,,,,,,,https://eeslindia.org/,https://eeslindia.org/,,recruitment page not found
+CPRI,Coal and power,no readable recruitment page found,,,,,,,,https://cpri.res.in/,https://cpri.res.in/,,only a fraud warning found
+HURL,Coal and power,not reachable now,,,,,,,,https://hurl.net.in/,https://hurl.net.in/,,server error 500
+NALCO,Metals and heavy engineering,added,1,8,0,7,5,4,PC only (Supabase cannot open the site),https://nalcoindia.com/,https://nalcoindia.com/careers/,box:.left-section ;; title:p ;; not:^notice ;; first:8,
+NMDC,Metals and heavy engineering,blocked,,,,,,,,https://www.nmdc.co.in/,https://www.nmdc.co.in/careers,,its list needs a key
+MOIL,Metals and heavy engineering,waits,,0,,,,,,https://www.moil.nic.in/,https://www.moil.nic.in/public/career,,no notice found in the page
+RINL (Vizag Steel),Metals and heavy engineering,no readable recruitment page found,,,,,,,,https://www.vizagsteel.com/,https://www.vizagsteel.com/,,recruitment page not found
+Hindustan Copper,Metals and heavy engineering,added,2,7,7,1,1,1,PC only (Supabase cannot open the site),https://hindustancopper.com/,https://www.hindustancopper.com/Page/Career_new,,
+KIOCL,Metals and heavy engineering,waits,,12,0,,,,,https://www.kioclltd.in/,https://www.kioclltd.in/table.php?id=299&lang=EN,,6 notices without any date (some are years old by their advert number): they would all show as open
+MECON,Metals and heavy engineering,no readable recruitment page found,,,,,,,,https://www.meconlimited.co.in/,https://www.meconlimited.co.in/career.aspx,,no readable notice list found
+MECL,Metals and heavy engineering,not reachable now,,,,,,,,https://www.mecl.co.in/,https://www.mecl.co.in/,,time-out
+HMT,Metals and heavy engineering,added,2,5,0,3,4,4,Supabase + PC,https://hmtindia.com/,https://www.hmtindia.com/careers/,,
+HEC,Metals and heavy engineering,added,2,0,0,0,0,0,Supabase + PC,https://hecltd.com/,https://hecltd.com/jobs-at-hec.php,,"0 openings: on the test day only deputation or board-level posts, which are left out"
+IREL,Metals and heavy engineering,added,2,10,8,2,2,0,Supabase + PC,https://irel.co.in/,https://www.irel.co.in/careers,box:.panel-default ;; title:.panel-title ;; not:^disclaimer|^notice for,
+Nuclear Fuel Complex,Metals and heavy engineering,added,2,7,0,5,6,3,PC only (Supabase cannot open the site),https://nfc.gov.in/,https://www.nfc.gov.in/recruitment.html,not:^post code|^teaching staff|^non-teaching,
+Uranium Corporation,Metals and heavy engineering,waits,,60,0,,,,,https://uraniumcorp.in/,https://uraniumcorp.in/public/recruitment.php,,Hindi; reports and results mixed in
+Heavy Water Board,Metals and heavy engineering,added,2,4,4,0,0,0,Supabase + PC,https://hwb.gov.in/,https://www.hwb.gov.in/recruitment-advertisement,not:^HWBF|^RE-|re-engagement,
+MSTC,Metals and heavy engineering,left out,,,,,,,,https://www.mstcindia.co.in/,https://www.mstcindia.co.in/MSTC_Careers/,,only board-level posts now
+MMTC,Metals and heavy engineering,left out,,,,,,,,https://mmtclimited.com/,https://mmtclimited.com/careers/,,only board-level posts now
+STC,Metals and heavy engineering,waits,,0,,,,,,https://www.stclimited.co.in/,https://www.stclimited.co.in/content/careers,,the only notice is of 2024
+Bridge and Roof,Metals and heavy engineering,added,2,0,0,0,0,0,Supabase + PC,https://bridgeroof.co.in/,https://www.bridgeroof.co.in/CAREER_NEW_2026,box:tr ;; title:2,"0 openings: on the test day only deputation or board-level posts, which are left out; the address holds the year 2026 (see TODO.md)"
+Cement Corporation of India,Metals and heavy engineering,waits,,2,0,,,,,https://www.cciltd.in/,https://www.cciltd.in/page.php?id=20,,2 old entries only
+SPMCIL,Metals and heavy engineering,added,2,7,7,1,1,0,Supabase + PC,https://spmcil.com/,https://www.spmcil.com/discover-spmcil/,,
+BRBNMPL,Metals and heavy engineering,added,2,0,0,0,0,0,Supabase + PC,https://brbnmpl.co.in/,https://www.brbnmpl.co.in/careers/,,"0 openings: on the test day only deputation or board-level posts, which are left out"
+Bank Note Paper Mill,Metals and heavy engineering,no readable recruitment page found,,,,,,,,https://bnpmindia.com/,https://bnpmindia.com/,,recruitment page not found
+ALIMCO,Metals and heavy engineering,no readable recruitment page found,,,,,,,,https://alimco.in/,https://alimco.in/Recruitment,,only policy and fee links
+AAI,"Airports, ports, infrastructure",blocked,,,,,,,,https://www.aai.aero/,https://www.aai.aero/en/careers/recruitment,,page is empty without JavaScript; its list address needs the site's own gateway
+AAICLAS,"Airports, ports, infrastructure",added,2,9,9,0,0,0,Supabase + PC,https://aaiclas.aero/,https://aaiclas.aero/career,,
+AI Airport Services (AIASL),"Airports, ports, infrastructure",added,2,4,3,4,4,3,PC only (Supabase cannot open the site),https://aiasl.in/,https://www.aiasl.in/backend/api/recruitment,"json:title=name, last=last_date, date=published_date, file=file, base=https://www.aiasl.in/backend/, only=is_archived:false",
+AI Engineering Services (AIESL),"Airports, ports, infrastructure",waits,,0,,,,,,https://aiesl.in/,https://aiesl.in/careers,,the openings are loaded by JavaScript; no public list found
+Pawan Hans,"Airports, ports, infrastructure",added,2,2,2,2,0,0,Supabase + PC,https://pawanhans.co.in/,https://www.pawanhans.co.in/english/career.aspx,box:tr ;; title:2,
+NHAI,"Airports, ports, infrastructure",blocked,,,,,,,,https://nhai.gov.in/,https://nhai.gov.in/,,list only by a POST request
+NHIDCL,"Airports, ports, infrastructure",waits,,1,0,,,,,https://nhidcl.com/,https://nhidcl.com/en/current-jobs,,nearly only result notices
+NBCC,"Airports, ports, infrastructure",added,2,1,1,0,0,0,Supabase + PC,https://nbccindia.in/,https://www.nbccindia.in/webEnglish/jobs,,
+WAPCOS,"Airports, ports, infrastructure",added,2,2,2,2,2,1,Supabase + PC,https://wapcos.co.in/,https://rep.wapcos.co.in/careers/,,
+EPIL,"Airports, ports, infrastructure",added,2,2,0,2,2,0,PC only (Supabase cannot open the site),https://epi.gov.in/,https://epi.gov.in/career,,
+HSCC,"Airports, ports, infrastructure",blocked,,,,,,,,https://hsccltd.co.in/,https://hsccltd.co.in/,,no working secure connection
+Dredging Corporation,"Airports, ports, infrastructure","no openings now, cannot be tested",,1,0,,,,,https://dredge-india.com/,https://dredge-india.com/career,,"one fixed link, no openings seen"
+Shipping Corporation of India,"Airports, ports, infrastructure",waits,,0,,,,,,https://www.shipindia.com/,https://www.shipindia.com/page/career,,no notice found in the page
+Inland Waterways Authority,"Airports, ports, infrastructure",not reachable now,,,,,,,,https://iwai.nic.in/,https://iwai.nic.in/,,time-out
+Jawaharlal Nehru Port (JNPA),"Airports, ports, infrastructure",added,2,2,2,2,2,2,PC only (Supabase cannot open the site),https://jnport.gov.in/,https://www.jnport.gov.in/page/careers/blFJVkdZUThLQzc4ZWdXWk4xMkZ0UT09,,
+Visakhapatnam Port,"Airports, ports, infrastructure",added,2,6,0,4,6,2,Supabase + PC,https://vpt.shipping.gov.in/,https://vpt.shipping.gov.in/Template/navigateTemplate/gnt/Q2FyZWVycw==,not:^no\. ;; first:6 ;; keep:yes,
+New Mangalore Port,"Airports, ports, infrastructure",added,2,1,0,1,1,0,Supabase + PC,https://newmangaloreport.gov.in/,https://newmangaloreport.gov.in/vacancy,,
+Mumbai Port,"Airports, ports, infrastructure",added,2,1,0,1,0,0,Supabase + PC,https://mumbaiport.gov.in/,https://mumbaiport.gov.in/cmsapi/api/people-career-jobs-advertisements,"json:title=advertisement_content, date=advertisement_date, page=https://mumbaiport.gov.in/, only=OpenOrClose:Open ;; days:90",
+Chennai Port,"Airports, ports, infrastructure",waits,,0,,,,,,https://www.chennaiport.gov.in/,https://www.chennaiport.gov.in/content/careers,,no notice found in the page
+V.O. Chidambaranar Port,"Airports, ports, infrastructure",waits,,0,,,,,,https://www.vocport.gov.in/,https://www.vocport.gov.in/recruitment,,no notice found in the page
+Deendayal Port,"Airports, ports, infrastructure",waits,,0,,,,,,https://www.deendayalport.gov.in/,https://www.deendayalport.gov.in/en/recruitment/,,no notice found in the page
+Paradip Port,"Airports, ports, infrastructure",blocked,,,,,,,,https://www.paradipport.gov.in/,https://www.paradipport.gov.in/,,certificate is for another name
+Kolkata Port,"Airports, ports, infrastructure",blocked,,,,,,,,https://smp.smportkolkata.in/,https://smp.smportkolkata.in/,,expired certificate
+Cochin Port,"Airports, ports, infrastructure",not reachable now,,,,,,,,https://www.cochinport.gov.in/,https://www.cochinport.gov.in/,,time-out
+Central Warehousing Corporation,"Airports, ports, infrastructure",not reachable now,,,,,,,,https://cewacor.nic.in/,https://cewacor.nic.in/Home/CareerNotice,,"0 notices at the first try, server error 500 at the second"
+BSNL,"Electronics, telecom, IT",added,3,1,0,1,1,0,Supabase + PC,https://bsnl.co.in/,https://externalexam.bsnl.co.in/,not:^examination,
+TCIL,"Electronics, telecom, IT",added,3,2,0,1,2,2,Supabase + PC,https://tcil.net.in/,https://www.tcil.net.in/current_opening.php,,
+C-DOT,"Electronics, telecom, IT",waits,,0,,,,,,https://www.cdot.in/,https://www.cdot.in/cdotweb/web/current_openings.php?lang=en,,the table is filled by JavaScript
+Central Electronics (CEL),"Electronics, telecom, IT",added,3,1,0,1,1,1,PC only (Supabase cannot open the site),https://celindia.co.in/,https://celindia.co.in/career-opportunity,,
+NIC,"Electronics, telecom, IT",added,3,4,2,1,2,2,Supabase + PC,https://nic.in/,https://recruitment.nic.in/index_new.php,^detailed adv,
+NICSI,"Electronics, telecom, IT",added,3,4,4,0,0,0,Supabase + PC,https://nicsi.nic.in/,https://nicsi.nic.in/nicsi/vacancies/,,
+NIELIT,"Electronics, telecom, IT",waits,,5,0,,,,,https://recruit-delhi.nielit.gov.in/,https://recruit-delhi.nielit.gov.in/frmHome.aspx,,old notices of the Delhi centre only
+STPI,"Electronics, telecom, IT",not reachable now,,,,,,,,https://stpi.in/,https://stpi.in/en,,time-out
+BECIL,"Electronics, telecom, IT",not reachable now,,,,,,,,https://www.becil.com/,https://www.becil.com/,,time-out
+UIDAI,"Electronics, telecom, IT",waits,,,,,,,,https://career.uidai.gov.in/,https://career.uidai.gov.in/,,the vacancies are loaded by JavaScript; no public list found
+CERT-In,"Electronics, telecom, IT",no readable recruitment page found,,,,,,,,https://www.cert-in.org.in/,https://www.cert-in.org.in/,,"page made of frames, no list found"
+SAMEER,"Electronics, telecom, IT",waits,,3,1,,,,,https://sameer.gov.in/,https://sameer.gov.in/mumbai/recruitment,,"a general note slips in, no current notice; slow (16 s)"
+Digital India Corporation,"Electronics, telecom, IT",added,3,12,0,12,6,6,Supabase + PC,https://dic.gov.in/,https://dic.gov.in/careers/,box:.jobgrid ;; title:.job-title,
+MeitY,"Electronics, telecom, IT",no readable recruitment page found,,,,,,,,https://www.meity.gov.in/,https://www.meity.gov.in/offerings/vacancies,,page is empty without JavaScript
+ISRO VSSC,"Space, atomic energy, research",added,3,6,0,4,6,2,Supabase + PC,https://vssc.gov.in/,https://www.vssc.gov.in/careers.html,not:employment exchange ;; first:6 ;; keep:yes,
+ISRO URSC,"Space, atomic energy, research",added,3,1,0,0,1,1,Supabase + PC,https://ursc.gov.in/,https://www.ursc.gov.in/jobs/jobs.jsp,,
+ISRO SAC,"Space, atomic energy, research",added,3,2,0,0,2,2,Supabase + PC,https://sac.gov.in/,https://www.sac.gov.in/careers/,not:^post code wise,
+ISRO SDSC SHAR,"Space, atomic energy, research",added,3,1,0,1,1,0,Supabase + PC,https://shar.gov.in/,https://apps.shar.gov.in/sdscshar/result1.jsp,not:^official adv,
+ISRO NRSC,"Space, atomic energy, research",added,3,2,1,1,1,1,Supabase + PC,https://nrsc.gov.in/,https://www.nrsc.gov.in/nrscnew/Advt_Active.php,,
+IPRC,"Space, atomic energy, research",waits,,0,,,,,,https://www.iprc.gov.in/,https://www.iprc.gov.in/careers.html,,no current notice on the page; links say only 'Detailed Notification'
+LPSC,"Space, atomic energy, research",no readable recruitment page found,,,,,,,,https://www.lpsc.gov.in/,https://www.lpsc.gov.in/,,recruitment page not found
+NSIL,"Space, atomic energy, research",no readable recruitment page found,,,,,,,,https://www.nsilindia.co.in/,https://www.nsilindia.co.in/,,recruitment page not found
+IN-SPACe,"Space, atomic energy, research",waits,,0,,,,,,https://www.inspace.gov.in/,https://www.inspace.gov.in/,,the page is built by JavaScript; no list found
+Physical Research Laboratory (PRL),"Space, atomic energy, research",added,3,8,0,7,6,5,Supabase + PC,https://prl.res.in/,https://www.prl.res.in/prl-eng/advertisement,first:8 ;; keep:yes,
+IGCAR,"Space, atomic energy, research",added,3,3,0,3,3,3,Supabase + PC,https://igcar.gov.in/,https://www.igcar.gov.in/recruitment.html,,
+RRCAT,"Space, atomic energy, research",waits,,2,0,,,,,https://www.rrcat.gov.in/,https://www.rrcat.gov.in/hrd/Openings/Current_Openings.html,,only old notices; links say only 'Details'
+VECC,"Space, atomic energy, research",added,3,4,1,0,3,3,Supabase + PC,https://vecc.gov.in/,https://www.vecc.gov.in/recruitment,not:^last date,
+Institute for Plasma Research,"Space, atomic energy, research",added,3,5,2,3,3,0,PC only (Supabase cannot open the site),https://ipr.res.in/,https://www.ipr.res.in/careers,advt no|post of|apprentice,
+DAE DPS,"Space, atomic energy, research",blocked,,,,,,,,https://dpsdae.gov.in/,https://dpsdae.gov.in/,,certificate is for another name
+Atomic Minerals Directorate,"Space, atomic energy, research",not reachable now,,,,,,,,https://www.amd.gov.in/,https://www.amd.gov.in/,,time-out
+BRIT,"Space, atomic energy, research",not reachable now,,,,,,,,https://www.britatom.gov.in/,https://www.britatom.gov.in/,,connection reset
+TIFR,"Space, atomic energy, research",no readable recruitment page found,,,,,,,,https://www.tifr.res.in/,https://www.tifr.res.in/positions/,,0 notices found
+CSIR (headquarters),"Space, atomic energy, research",added,3,2,2,2,2,2,Supabase + PC,https://csir.res.in/,https://www.csir.res.in/en/career-opportunities/recruitment,,
+NIOT,"Space, atomic energy, research",added,3,5,3,4,5,5,Supabase + PC,https://niot.res.in/,https://www.niot.res.in/careers,not:^last date,
+INCOIS,"Space, atomic energy, research",no readable recruitment page found,,,,,,,,https://incois.gov.in/,https://incois.gov.in/,,vacancy site not opened yet
+Bureau of Indian Standards (BIS),"Space, atomic energy, research",added,3,9,9,0,0,0,Supabase + PC,https://bis.gov.in/,https://www.bis.gov.in/career-opportunities/1961-2/?lang=en,,
+IMD,"Space, atomic energy, research",left out,,,,,,,,https://mausam.imd.gov.in/,https://mausam.imd.gov.in/,,only posts abroad (WMO)
+IISc Bengaluru,"Space, atomic energy, research",reserve (smaller institute),,34,34,,,,,https://iisc.ac.in/,https://iisc.ac.in/careers/contractual-positions/,,34 good notices with dates
+Raman Research Institute,"Space, atomic energy, research",reserve (smaller institute),,9,9,,,,,https://www.rri.res.in/,https://www.rri.res.in/careers/regular-other-openings,,9 good notices with dates
+CMTI Bengaluru,"Space, atomic energy, research",reserve (smaller institute),,8,0,,,,,https://cmti.res.in/,https://cmti.res.in/vacancies,,
+CSIR-NAL Bengaluru,"Space, atomic energy, research",reserve (smaller institute),,1,0,,,,,https://www.nal.res.in/,https://www.nal.res.in/en/career,,title is a file name
+CSIR-CEERI,"Space, atomic energy, research",reserve (smaller institute),,2,0,,,,,https://www.ceeri.res.in/,https://www.ceeri.res.in/recruitments/,,
+CSIR-NPL,"Space, atomic energy, research",reserve (smaller institute),,7,1,,,,,https://www.nplindia.org/,https://www.nplindia.org/index.php/recruitments/,,
+CSIR-CSIO,"Space, atomic energy, research",reserve (smaller institute),,13,0,,,,,https://www.csio.res.in/,https://www.csio.res.in/Recruitment_Regular.php,,
+CSIR-SERC,"Space, atomic energy, research",reserve (smaller institute),,6,0,,,,,https://serc.res.in/,https://serc.res.in/csir-recruitment,,
+CSIR-NML,"Space, atomic energy, research",reserve (smaller institute),,3,3,,,,,https://nml.res.in/,https://nml.res.in/permanent-career-lists,,
+CSIR-CRRI,"Space, atomic energy, research",reserve (smaller institute),,6,1,,,,,https://crridom.gov.in/,https://crridom.gov.in/en/recruitment,,
+CSIR-CECRI,"Space, atomic energy, research",reserve (smaller institute),,3,0,,,,,https://www.cecri.res.in/,https://www.cecri.res.in/cecri/Opportunities.aspx?mode=Openings,,
+CSIR-CCMB,"Space, atomic energy, research",reserve (smaller institute),,48,21,,,,,https://www.ccmb.res.in/,https://www.ccmb.res.in/job-notifications/?category=project,,
+CSIR-CFTRI,"Space, atomic energy, research",reserve (smaller institute),,23,0,,,,,https://cftri.res.in/,https://cftri.res.in/recruitments/project-positions,,
+CSIR-CGCRI,"Space, atomic energy, research",reserve (smaller institute),,182,0,,,,,https://www.cgcri.res.in/,https://www.cgcri.res.in/announcements/employment/project-staff/,,"182 entries, old and new mixed"
+CSIR-NGRI,"Space, atomic energy, research",reserve (smaller institute),,2,0,,,,,https://www.ngri.res.in/,https://www.ngri.res.in/openings-at-ngri.html,,
+CSIR-NIIST,"Space, atomic energy, research",reserve (smaller institute),,60,0,,,,,https://www.niist.res.in/,https://www.niist.res.in/opportunities-and-careers/temporary-position,,"60 entries, old and new mixed"
+CSIR-IMMT,"Space, atomic energy, research",reserve (smaller institute),,1,0,,,,,https://rects.immt.res.in/,https://rects.immt.res.in/,,
+CSIR-CBRI,"Space, atomic energy, research",reserve (smaller institute),,4,0,,,,,https://cbri.res.in/,https://cbri.res.in/recruitment/,,
+CSIR-NEERI,"Space, atomic energy, research",reserve (smaller institute),,1,0,,,,,https://www.neeri.res.in/,https://www.neeri.res.in/careers,,Deno refuses its certificate chain (like BEL)
+"CSIR, other laboratories (4PI, AMPRI, CDRI, CSMCRI, IICT, IMTECH, NCL, NIO)","Space, atomic energy, research",no readable recruitment page found,,,,,,,,https://www.csir.res.in/,https://www.csir.res.in/,,"sites open, but no readable notice list was found"
+"CSIR-CIMFR, CMERI, IIP","Space, atomic energy, research",not reachable now,,,,,,,,https://www.cmeri.res.in/,https://www.cmeri.res.in/,,time-outs
+"JNCASR, IIA, IIST","Space, atomic energy, research",no readable recruitment page found,,,,,,,,https://www.jncasr.ac.in/,https://www.jncasr.ac.in/openings,,"mostly fellowships, no readable staff list"
+NIMHANS,"Space, atomic energy, research",waits,,0,,,,,,https://www.nimhans.ac.in/,https://www.nimhans.ac.in/careers,,no notice found in the page
+National Fertilizers (NFL),"Fertiliser, trade, other",added,3,2,0,2,2,2,PC only (Supabase cannot open the site),https://nationalfertilizers.com/,https://careers.nfl.co.in/,box:tr ;; title:3,
+RCF,"Fertiliser, trade, other",added,3,8,8,3,3,3,Supabase + PC,https://rcfltd.com/,https://www.rcfltd.com/hrrecruitment/recruitment-1,box:.card-rti ;; title:.card-title ;; not:awareness|corruption,
+FACT,"Fertiliser, trade, other",added,3,1,1,1,1,1,Supabase + PC,https://fact.co.in/,https://fact.co.in/home/Dynamicpages?MenuId=90,,
+HLL Lifecare,"Fertiliser, trade, other",added,3,5,0,5,5,0,Supabase + PC,https://lifecarehll.com/,https://www.lifecarehll.com/careers,,
+Karnataka Antibiotics (KAPL),"Fertiliser, trade, other",waits,,0,,,,,,https://www.kaplindia.com/,https://www.kaplindia.com/job-postings/,,1.6 MB page without the openings in it
+HIL,"Fertiliser, trade, other",no readable recruitment page found,,,,,,,,https://www.hil.gov.in/,https://www.hil.gov.in/,,recruitment page not found
+HOCL,"Fertiliser, trade, other",blocked,,,,,,,,https://www.hoclindia.com/,https://www.hoclindia.com/,,certificate is for another name
+National Seeds,"Fertiliser, trade, other",blocked,,,,,,,,https://www.indiaseeds.com/,https://www.indiaseeds.com/,,403 to scripts
+Spices Board,"Fertiliser, trade, other",added,3,2,2,2,2,0,Supabase + PC,https://indianspices.com/,https://www.indianspices.com/opportunities.html,,
+Cotton Corporation,"Fertiliser, trade, other",waits,,3,0,,,,,https://cotcorp.org.in/,https://cotcorp.org.in/Recruitment.aspx,,"2 undated Hindi notices for director posts (chosen by the government's selection board), no ordinary openings"
+NSIC,"Fertiliser, trade, other",waits,,0,,,,,,https://www.nsic.co.in/,https://www.nsic.co.in/Careers/Index,,only posts for retired officials
+EdCIL,"Fertiliser, trade, other",added,3,1,1,1,1,1,PC only (Supabase cannot open the site),https://edcilindia.co.in/,https://www.edcilindia.co.in/en/current-opening,box:tr ;; title:2,
+ITPO,"Fertiliser, trade, other",no readable recruitment page found,,,,,,,,https://www.indiatradefair.com/,https://www.indiatradefair.com/,,recruitment page not found
+Quality Council of India,"Fertiliser, trade, other",added,3,2,1,1,1,0,Supabase + PC,https://qcin.org/,https://qcin.org/careers/,,
+Prasar Bharati,"Fertiliser, trade, other",added,3,8,0,8,6,2,Supabase + PC,https://prasarbharati.gov.in/,https://prasarbharati.gov.in/pbvacancies/,,
+Survey of India,"Fertiliser, trade, other",no readable recruitment page found,,,,,,,,https://surveyofindia.gov.in/,https://surveyofindia.gov.in/pages/vacancies,,no readable notice list found
+Geological Survey of India,"Fertiliser, trade, other",waits,,0,,,,,,https://www.gsi.gov.in/,https://www.gsi.gov.in/,,the page is built by JavaScript
+Mazagon Dock (non-executives),Defence production,added,1,0,0,0,0,0,Supabase + PC,https://mazagondock.in/,https://mazagondock.in/English/career/Career-Non-Executives,not:^important info,one more page of the same company
+Mazagon Dock (apprentices),Defence production,added,1,2,0,2,2,2,Supabase + PC,https://mazagondock.in/,https://mazagondock.in/English/career/Career-Apprentice,not:^important info|^career,one more page of the same company
+IRCON (regular posts),Railways and metros,added,2,2,0,0,2,2,Supabase + PC,https://ircon.org/,https://www.ircon.org/career-ircon/regular-employment,,one more page of the same company
