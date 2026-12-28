@@ -178,6 +178,22 @@ Deno.test({
 });
 
 Deno.test({
+  name: "saved PSU pages: no id the reader before step 25 did not give, on several days",
+  ignore: !HAVE_PAGES,
+  fn: async () => {
+    const old = JSON.parse(await Deno.readTextFile(new URL("code/tests/fixtures/psu_old_ids.json", root))).pages;
+    assert.equal(Object.keys(old).length, 15);
+    for (const name of Object.keys(old)) {
+      const html = decode(await Deno.readFile(new URL(old[name].file, FIXTURES)));
+      for (const [day, ids] of Object.entries(old[name].ids as Record<string, string[]>)) {
+        const now = findNotices(html, old[name].url, null, new Date(day)).map((n) => n.external_id);
+        assert.deepEqual(now.filter((id) => !ids.includes(id)), [], `${name} ${day}`);
+      }
+    }
+  },
+});
+
+Deno.test({
   name: "PDF rules on pypdf's text (what King's PC reads): the same last date and details",
   ignore: !(await exists(new URL("pypdf_texts.json", FIXTURES))),
   fn: async () => {
