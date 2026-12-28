@@ -46,6 +46,9 @@ class PsuPortFixtureTests(unittest.TestCase):
     def test_snippet_cases(self):
         self.assertSection("snippets", make.snippet_cases())
 
+    def test_old_notice_cases(self):
+        self.assertSection("old", make.old_cases())
+
     def test_scenario_cases(self):
         self.assertSection("scenarios", make.scenario_cases())
 
@@ -53,6 +56,11 @@ class PsuPortFixtureTests(unittest.TestCase):
         if not (make.FIXTURES / "index.json").exists():
             self.skipTest("saved pages are only on King's PC (downloads/psu_fixtures)")
         self.assertSection("pages", make.page_cases())
+
+    def test_saved_pages_with_hints(self):
+        if not (make.FIXTURES / "step25" / "index.json").exists():
+            self.skipTest("saved pages are only on King's PC (downloads/psu_fixtures/step25)")
+        self.assertSection("hint_pages", make.hint_page_cases())
 
     def test_saved_pdf_rules(self):
         cache = make.FIXTURES / "pypdf_texts.json"

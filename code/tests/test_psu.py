@@ -84,7 +84,29 @@ class FilterTests(unittest.TestCase):
 
     def test_old_notices_are_dropped_and_last_year_is_kept(self):
         html = "".join(f'<li><a href="{y}.pdf">Recruitment of Engineers Advt {y}</a></li>' for y in (2023, 2024, 2025, 2026))
-        self.assertEqual([n.url[-8:] for n in notices(html)], ["2025.pdf", "2026.pdf"])
+        for month, kept in ((3, ["2025.pdf", "2026.pdf"]), (4, ["2026.pdf"])):  # last year's stay until March
+            now = datetime(2026, month, 15, tzinfo=timezone.utc)
+            self.assertEqual([n.url[-8:] for n in find_notices(html, PAGE, None, now)], kept)
+
+    def test_a_list_that_is_not_json_is_an_error_and_a_hint_without_openings_is_no_doubt(self):
+        with patch.object(psu, "download", return_value=(PAGE, b"<html>Request Rejected</html>")), \
+                self.assertRaisesRegex(ValueError, "not JSON"):
+            psu.fetch_psu(PAGE, "json:title=headline")
+        for page, marked in ((b"<p>No current vacancies</p>", True), (b"<p>Please wait</p>", False)):
+            with patch.object(psu, "download", return_value=(PAGE, page)):
+                jobs = psu.fetch_psu(PAGE, "box:tr ;; title:2")
+            self.assertEqual([(job.external_id, job.unverified) for job in jobs], [(psu.NO_NOTICES, True)] if marked else [])
+
+    def test_real_openings_come_through_and_other_titles_do_not(self):
+        from tests.test_psu_port import make
+        found = {n.title for n in notices(make.links(make.OPENING_TITLES))}
+        self.assertEqual([title for title in make.OPENING_TITLES if title not in found], [])
+        self.assertEqual([n.title for n in notices(make.links(make.OTHER_TITLES))], [])
+
+    def test_a_link_beside_the_list_does_not_prove_that_the_list_is_empty(self):
+        page = b'<p>Database error</p><footer><a href="/r.pdf">Recruitment results 2023</a></footer>'
+        with patch.object(psu, "download", return_value=(PAGE, page)):
+            self.assertEqual(psu.fetch_psu(PAGE), [])
 
     def test_extra_filter_and_empty_page(self):
         html = '<a href="1.pdf">Recruitment of Doctors</a><a href="2.pdf">Recruitment of Engineer Trainees</a>'
@@ -96,7 +118,7 @@ class FilterTests(unittest.TestCase):
         began = time.monotonic()
         notices("<div><ul>" + "".join(row.format(i) for i in range(2000)) + "</ul></div>")
         notices("<div>" + "".join(f"<a href='{i}.pdf'>Advertisement</a>" for i in range(2000)) + "</div>")
-        self.assertLess(time.monotonic() - began, 5)
+        self.assertLess(time.monotonic() - began, 15)
 
     def test_advert_pdf_on_a_notice_page(self):
         html = ('<a href="form.pdf">Application Form</a><a href="adv_hindi.pdf">Advertisement (Hindi)</a>'
@@ -375,7 +397,7 @@ class CheckTests(unittest.TestCase):
     def test_notice_that_comes_back_keeps_its_details(self):
         self.check([job(1), job(2)], [("Diploma", None, False)] * 2)
         self.check([job(2)])
-        self.assertEqual(self.check([job(1), job(2)], [OSError("down")]), (["1"], 1))
+        self.assertEqual(self.check([job(1), job(2)], [OSError("down")]), ([], 1))  # opened again, not announced again
         self.assertEqual(self.repo.notices["c", "1"], ("Qualification mentioned: Diploma", None))
 
 

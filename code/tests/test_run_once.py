@@ -40,6 +40,7 @@ class OutputEncodingTests(unittest.TestCase):
         with patch.object(run_once, "load_settings", return_value=("https://x.test", "k", 2)), \
                 patch.object(run_once, "load_ats_filters", return_value=(set(), set())), \
                 patch.object(run_once, "load_workday_backup_minutes", return_value=45), \
+                patch.object(run_once, "load_psu_backup_minutes", return_value=120), \
                 patch.object(run_once, "create_repository", return_value=FakeRunRepo()), \
                 patch.object(run_once, "run_all", return_value=summary), \
                 patch.object(run_once, "load_email_settings", return_value=None), \
@@ -63,11 +64,11 @@ class AlertEmailTests(unittest.TestCase):
     also without new jobs). Nothing real is sent: queue_emails and send_due_emails are faked."""
 
     def _run(self, new_jobs, sent=SENT_NONE, queued=1, pushed=None, company_ids=None, repo=None, skipped=0,
-             skipped_psu=0, settings="default"):
+             skipped_psu=0, settings="default", edge_only=0):
         if company_ids is None:
             company_ids = [f"c{i}" for i in range(len(new_jobs))]
         summary = {"checked": 1, "failed": 0, "new_jobs": new_jobs, "new_job_company_ids": company_ids,
-                   "skipped_recent": skipped, "skipped_recent_psu": skipped_psu}
+                   "skipped_recent": skipped, "skipped_recent_psu": skipped_psu, "edge_only": edge_only}
         self.repo = repo or FakeRunRepo()
         if settings == "default":
             settings = {"api_key": "k", "from": "a@x.test", "cooldown_minutes": 60, "daily_limit": 90}
@@ -77,6 +78,7 @@ class AlertEmailTests(unittest.TestCase):
         with patch.object(run_once, "load_settings", return_value=("https://x.test", "k", 2)), \
                 patch.object(run_once, "load_ats_filters", return_value=(set(), set())), \
                 patch.object(run_once, "load_workday_backup_minutes", return_value=45), \
+                patch.object(run_once, "load_psu_backup_minutes", return_value=120), \
                 patch.object(run_once, "create_repository", return_value=self.repo), \
                 patch.object(run_once, "run_all", return_value=summary) as run_all, \
                 patch.object(run_once, "load_email_settings", return_value=settings), \
@@ -143,14 +145,18 @@ class AlertEmailTests(unittest.TestCase):
     def test_backup_setting_reaches_the_run_and_skips_are_printed(self):
         _, text = self._run([], skipped=47)
         self.assertEqual(self.run_all.call_args.kwargs["backup_minutes"], 45)
+        self.assertEqual(self.run_all.call_args.kwargs["psu_backup_minutes"], 120)
         self.assertIn("Left out 47 Workday companies the Supabase checker checked in the last 45 min", text)
         _, text = self._run([])
         self.assertNotIn("Left out", text)
 
     def test_psu_skips_are_printed_on_their_own_line(self):
         _, text = self._run([], skipped=0, skipped_psu=13)
-        self.assertIn("Left out 13 government (PSU) companies the Supabase checker checked in the last 45 min", text)
+        self.assertIn("Left out 13 government (PSU) companies the Supabase checker checked in the last 120 min", text)
         self.assertNotIn("Workday companies", text)
+        self.assertNotIn("only Supabase can read", text)
+        _, text = self._run([], edge_only=1)
+        self.assertIn("Left out 1 government (PSU) companies only Supabase can read", text)
 
 
 class CrashTests(unittest.TestCase):

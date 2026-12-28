@@ -195,11 +195,34 @@ class BackupSkipTests(unittest.TestCase):
         # no file writes: psu.mark_tried / _last_tried remember tries in downloads/psu on the PC
         with self.assertLogs("watcher", "INFO") as logs, patch("watcher.psu.mark_tried"), \
                 patch("watcher.psu._last_tried", return_value={}):
-            summary = run_all(repo, fetch=fetch, now=NOW, backup_minutes=45)
+            summary = run_all(repo, fetch=fetch, now=NOW, backup_minutes=45, psu_backup_minutes=120)
         self.assertEqual(checked, ["bel"])
         self.assertEqual((summary["skipped_recent"], summary["skipped_recent_psu"]), (1, 1))
         self.assertIsNone(fresh_psu["last_checked_at"])
         self.assertTrue(any("1 Workday and 1 government" in line for line in logs.output))
+
+    def test_government_companies_have_their_own_backup_time(self):
+        # psu-checker comes round about once an hour, so 90 minutes is no reason for the PC to step in yet
+        psu_90 = self._company("psu-90", "psu", edge_checked_at=minutes_ago(90))
+        psu_130 = self._company("psu-130", "psu", edge_checked_at=minutes_ago(130))
+        workday_90 = self._company("wd-90", edge_checked_at=minutes_ago(90))
+        checked = []
+        with self.assertLogs("watcher", "INFO"), patch("watcher.psu.mark_tried"), \
+                patch("watcher.psu._last_tried", return_value={}):
+            summary = run_all(FakeRepository([psu_90, psu_130, workday_90]), now=NOW, backup_minutes=45, psu_backup_minutes=120,
+                              fetch=lambda ats, slug, *rest: checked.append(slug) or [])
+        self.assertEqual(sorted(checked), ["psu-130", "wd-90"])
+        self.assertEqual((summary["skipped_recent"], summary["skipped_recent_psu"]), (0, 1))
+
+    def test_a_site_only_supabase_can_read_is_left_out_without_a_failure(self):
+        railtel = dict(self._company("railtel", "psu"), psu_runner="edge")
+        pc_only = dict(self._company("pc-only", "psu"), psu_runner="pc")
+        checked = []
+        with patch("watcher.psu.mark_tried"), patch("watcher.psu._last_tried", return_value={}):
+            summary = run_all(FakeRepository([railtel, pc_only]), now=NOW, psu_backup_minutes=0,
+                              fetch=lambda ats, slug, *rest: checked.append(slug) or [])
+        self.assertEqual(checked, ["pc-only"])
+        self.assertEqual((summary["edge_only"], summary["failed"], summary["checked"]), (1, 0, 1))
 
     def test_default_run_skips_nothing(self):
         repo = FakeRepository([self._company("w", edge_checked_at=minutes_ago(1))])
@@ -220,6 +243,12 @@ class BackupSettingTests(unittest.TestCase):
         self.assertEqual(self._load("-5"), 0)
         with self.assertLogs("watcher", "WARNING"):
             self.assertEqual(self._load("soon"), 45)
+
+    def test_government_companies_have_their_own_setting(self):
+        for value, expected in ((None, 120), ("90", 90), ("0", 0), ("-1", 0)):
+            env = {"WORKDAY_BACKUP_MINUTES": "45", **({} if value is None else {"PSU_BACKUP_MINUTES": value})}
+            with patch.object(config, "load_dotenv"), patch.dict(os.environ, env, clear=True):
+                self.assertEqual((config.load_psu_backup_minutes(), config.load_workday_backup_minutes()), (expected, 45))
 
 
 if __name__ == "__main__":
