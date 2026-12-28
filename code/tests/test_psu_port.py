@@ -7,6 +7,7 @@
 import importlib.util
 import json
 import unittest
+from datetime import datetime
 from pathlib import Path
 from unittest.mock import patch
 
@@ -56,6 +57,47 @@ class PsuPortFixtureTests(unittest.TestCase):
         if not (make.FIXTURES / "index.json").exists():
             self.skipTest("saved pages are only on King's PC (downloads/psu_fixtures)")
         self.assertSection("pages", make.page_cases())
+
+    def test_saved_pages_give_no_id_the_old_reader_did_not_give(self):
+        """Compared by id, on several days: which copy of a notice is old depends on the day (POWERGRID, 28 Dec 2026)."""
+        if not (make.FIXTURES / "index.json").exists():
+            self.skipTest("saved pages are only on King's PC (downloads/psu_fixtures)")
+        pages = json.loads((FIXTURES / "psu_old_ids.json").read_text(encoding="utf-8"))["pages"]
+        self.assertEqual(len(pages), 15)
+        for name, page in pages.items():
+            html = (make.FIXTURES / page["file"]).read_bytes().decode("utf-8", "replace")
+            for day, old_ids in page["ids"].items():
+                with self.subTest(page=name, day=day):
+                    ids = {n.external_id for n in make.find_notices(html, page["url"], None, datetime.fromisoformat(day))}
+                    self.assertEqual(ids - set(old_ids), set())
+
+    def test_powergrid_real_files_come_back_quietly_and_broken_links_close(self):
+        """Rows as stored since the check of 28 Dec 2026, 12:35: 2 broken links open, their .pdf files closed."""
+        if not (make.FIXTURES / "index.json").exists():
+            self.skipTest("saved pages are only on King's PC (downloads/psu_fixtures)")
+        page = json.loads((FIXTURES / "psu_old_ids.json").read_text(encoding="utf-8"))["pages"]["POWERGRID"]
+        html = (make.FIXTURES / page["file"]).read_bytes().decode("utf-8", "replace")
+        now = datetime.fromisoformat("2026-12-28T07:00:00+00:00")
+        found = make.find_notices(html, page["url"], None, now)
+        ids = {n.external_id for n in found}
+        folder = "https://www.powergrid.in/sites/default/files/job_opportunities_document/"
+        broken = {folder + "Advt%20No%2002_2026.", folder + "Detailed%20Advertisement%20-%20Non%20Executive%20Posts%202026."}
+        real = {link + "pdf" for link in broken}
+        self.assertLessEqual(real, ids)
+        company = {"id": "c", "name": "POWERGRID", "ats_type": "psu", "ats_slug": page["url"], "last_checked_at": "before",
+                   "fetch_filter": None}
+        repo = make.Repo(company)
+        for ext in set(page["ids"]["2026-12-28T07:00:00+00:00"]) | broken:
+            repo.rows[ext] = {"title": "t", "url": ext, "details": "Diploma", "last_date": None,
+                              "is_open": ext in broken or ext in ids - real}
+        self.assertEqual(sum(row["is_open"] for row in repo.rows.values()), 8)
+        jobs = [make.Job(external_id=n.external_id, title=n.title, location="", url=n.url, last_date=n.last_date) for n in found]
+        with patch.object(make.psu, "read_notice", return_value=("Diploma", None, False)), \
+                patch.object(make.psu, "DELAY_SECONDS", 0):
+            result = make.check_company(company, repo, fetch=lambda *a: jobs, now=now)
+        self.assertEqual((result.to_notify, repo.waiting), ([], set()))
+        self.assertEqual(repo.get_open_job_ids("c"), ids)
+        self.assertFalse(any(repo.rows[ext]["is_open"] for ext in broken))
 
     def test_saved_pages_with_hints(self):
         if not (make.FIXTURES / "step25" / "index.json").exists():
