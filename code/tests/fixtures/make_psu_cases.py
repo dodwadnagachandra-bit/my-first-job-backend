@@ -21,7 +21,8 @@ sys.path.insert(0, str(CODE))
 from watcher import psu, psu_download, psu_rules  # noqa: E402
 from watcher.checker import check_company  # noqa: E402
 from watcher.models import Job  # noqa: E402
-from watcher.psu_page import find_advert_pdf, find_notices, page_text  # noqa: E402
+from watcher.psu_lists import read_page  # noqa: E402
+from watcher.psu_page import find_advert_pdf, find_notices, is_old, page_text  # noqa: E402
 
 OUT = Path(__file__).with_name("psu_cases.json")
 DOWNLOADS = CODE.parent / "downloads"
@@ -32,6 +33,10 @@ NOW = datetime(2026, 12, 4, 6, 0, tzinfo=timezone.utc)
 # pdf.js (TypeScript) reads these PDFs differently from pypdf, so the rules find other facts. Value = what pdf.js
 # gives (the TypeScript test checks it, so a library update that changes it is noticed) and why.
 PDFJS_DIFFERENCES = {
+    "bel-india.in/WEB_Advt_CBIC_25Posts_Final1-c332a4ff.pdf": {
+        "last_date": "2027-01-06", "details": "Qualification mentioned: B.E/B.Tech, Electronics/ECE | Age limit: 28 years",
+        "why": "pypdf puts a few more spaces between 'Last date' and the date, so it is just too far away; pdf.js finds it",
+    },
     "www.isro.gov.in/Advertisement_NESAC_30092026-6ab8d7b5.pdf": {
         "last_date": "2026-10-31", "details": "Age limit: 56 years",
         "why": "pypdf misses the sentence 'The last date for receipt of application is 31.10.2026'; pdf.js reads it",
@@ -209,11 +214,128 @@ SNIPPETS = [
 ]
 
 
+ROWS = """<table><tr><th>Sr No</th><th>Post</th><th>Last Date</th></tr>
+  <tr><td>1</td><td>Manager (Finance)</td><td>15-01-2027</td></tr>
+  <tr><td>2</td><td>Accounts Officer</td><td>01-09-2026</td><td><a href="ao_hindi.pdf">Hindi</a><a href="ao.pdf">View</a></td></tr>
+  <tr><td>3</td><td>Result of Clerk</td><td>01-09-2026</td></tr><tr><td>4</td><td>Constable 2024</td><td></td></tr></table>"""
+CARDS = """<a href="/apply/one"><div class="card new"><h3>Canara</h3><p>Officers, Scale II</p><div class="d">24-Dec-26 09-Jan-27</div></div></a>
+  <a href="/apply/two"><div class="card"><h3>SBI</h3><p>Clerks</p><div class="d">to be announced</div></div></a>
+  <div class="card"><h3>No text here</h3></div><div class="cards"><h3>Other</h3><p>Not a card</p></div>"""
+JSON_LIST = json.dumps({"data": {"total": 5, "rows": [
+    {"subject": "Notification for the post of GM &amp; AGM", "end": "2027-01-12T00:00", "file": "careers\\gm agm (1).pdf", "closed": False},
+    {"subject": "Notification for the post of GM &amp; AGM", "end": "2027-01-20", "file": "second.pdf", "closed": False},
+    {"subject": "Final result of the recruitment", "end": None, "file": "r.pdf", "closed": False},
+    {"subject": "Recruitment of Drivers", "end": "2027-01-20", "file": "d.pdf", "closed": True},
+    {"subject": "Recruitment of Nurses", "end": "", "docs": [{"path": "x"}], "closed": False},
+    {"subject": 7}, {"subject": "Recruitment of Clerks", "issued": "2026-01-02", "file": "c.pdf", "closed": False}]}})
+JSON_HINT = "json:title=subject, last=end, date=issued, file=file, base=https://files.test/up/, page=https://psu.test/jobs, only=closed:false"
+HINT_SNIPPETS = [  # (text, companies.fetch_filter): the options of psu_lists.py
+    (ROWS, "box:tr ;; title:2 ;; link:no"), (ROWS, "box:tr ;; title:2+3"), (ROWS, "box:tr ;; title:2 ;; officer"),
+    (ROWS, "box:tr ;; title:9"), (ROWS, "box:tr ;; title:2 ;; not:^accounts ;; first:1"),
+    (CARDS, "box:.card ;; title:h3+p ;; last:.d"), (CARDS, "box:div.card, .cards ;; title:p ;; id:title"),
+    ('<ul><li>Centralised Employment Notice (06/2026) Indicative Notice for Level 1</li><li>(05/2026) Results</li></ul>',
+     "box:li ;; take:\\((\\d\\d/20\\d\\d)\\)\\s+Indicative ;; say:Railway Boards: notice CEN {} ;; link:no"),
+    (JSON_LIST, JSON_HINT), (JSON_LIST, JSON_HINT + " ;; days:9000 ;; ^recruitment"), ("{}", JSON_HINT), ("[]", "json:title=t"),
+    ("<p>There are no current openings at the moment</p>", None), ("<p>Welcome to our careers page</p>", None),
+    ("<p>No vacancies</p>", "box:tr ;; title:1"), ('<a href="r.pdf">Final results of the recruitment of clerks</a>', None),
+    ('<li><a href="/v?token=1">Recruitment of Clerks, Advt No. 7/2026</a></li>', "id:title"),
+    ('<li><a href="1.pdf">Recruitment of Clerks</a></li><li><a href="2.pdf">Recruitment of Drivers</a></li>', "not:clerk"),
+    ('<li><a href="1.pdf">Recruitment of Clerks</a></li>', "not:clerk"),
+    # titles that need cleaning, and links whose text is no title
+    ('<a href="1.pdf">\u27a4 Recruitment of: Fitters (opens in new tab)</a><a href="2.pdf">Vacancy_List.pdf</a>'
+     '<a href="3.pdf">Notification PDF for Engagement of Doctors.pdf</a><a href="4.pdf">Recruitment of Welders open_in_new 2.5 MB</a>'
+     '<a href="5.pdf">रिक्ति परिपत्र / Vacancy Circular for the post of Engineer</a><a href="6.pdf">Recruitment details</a>', None),
+    # old notices without a last date; one with a last date is judged by that date
+    ("".join(f'<li>{text}<a href="{n}.pdf">Recruitment of Post {n}</a></li>' for n, text in enumerate(
+        ["Published 02.01.2026", "Published 02.01.2026, Last date 31.12.2026", "Published 01.11.2026", "Year 2025",
+         "For 2026-27, published 02.01.2026", "Dated 05.02.2025, extended in 2026", ""], 10))
+     + '<li><a href="/uploads/2026-01/a.pdf">Recruitment of Post 30</a></li>', None),
+]
+# Titles that must come through, and titles that must not (tests/test_psu.py says which is which).
+OPENING_TITLES = [
+    "Notice regarding engagement of Apprentices for 2026-27", "Notice No. 12/2026 - Recruitment of Junior Engineers",
+    "Link for online application - Recruitment of Graduate Apprentices 2026",
+    "Information Brochure - Recruitment of Executive Trainees through GATE 2026",
+    "Advertisement pertaining to recruitment of Assistant Managers", "Recruitment of Assistant Managers (Status: Open)",
+    "Recruitment of Nurses (closure date 15.01.2027)", "Engagement of Consultants (Retired personnel may also apply)",
+    "Recruitment of Officers in various scales (Regular, Contractual & on Deputation)",
+    "Recruitment of DGM (Finance) & other posts on Contract/ Deputation basis",
+    "Notification for the posts of Director (Finance), Manager (HR) and Assistant Officer",
+    "Director, DRDO invites applications for Junior Research Fellowship", "Recruitment in the Directorate of Printing",
+    "Recruitment of Assistant Director (Systems)", "Recruitment of Deputy Director (Technical)",
+    "Walk-in interview for Project Associate, Office of the Chairman", "Recruitment of MD Physicians",
+    "JRF post: absorption spectroscopy of gases",
+]
+OTHER_TITLES = [
+    "Notice regarding skill test of the recruitment 2026", "Notice No. 12/2026", "Notice 5 - Interview dates",
+    "Link for admit card - Recruitment of Clerks", "Link for payment of fee for the recruitment", "Information Brochure for PhD admission",
+    "Office order pertaining to recruitment cell", "Application status of recruitment 2026", "Closure of recruitment 02/2026",
+    "Engagement of retired officers", "Recruitment of Clerks (Status: result declared)",
+    "Filling up of 5 posts of Upper Division Clerk on deputation basis (including short-term contract)",
+    "Recruitment of Manager on Deputation basis from Regular Employees of Government",
+    "Filling up of the post of Traffic Manager by absorption through Composite Method",
+    "Advertisement for the post of Director(Technical) in ECIL", "Vacancy Notification - Director (Projects)",
+    "Selection of the post of Chairman & Managing Director, Garden Reach Shipbuilders & Engineers Limited",
+    "Selection for the post of Director (Rail and Metro Business), a schedule 'A' CPSE", "Advt. No 126/2026, Ref 7/78/2026-PESB",
+    "Advertisement for MD, a subsidiary of the company", "Recruitment of Company Secretary: प्रतिनियुक्ति",
+]
+
+
+def links(titles):
+    return "".join(f'<li><a href="/n{i}.pdf">{title}</a></li>' for i, title in enumerate(titles))
+
+
+HINT_SNIPPETS += [
+    (links(OPENING_TITLES), None), (links(OTHER_TITLES), None),
+    # half loaded: a link beside the list proves nothing about the list; the list itself with only results does
+    ('<p>Database error</p><footer><a href="/r.pdf">Recruitment results</a></footer>', None),
+    ('<p>Database error</p><a href="/r.pdf">Recruitment of Clerks: result</a>', "not:driver"),
+    ('<p>Database error</p>', "box:tr ;; title:1"), ("<table><tr><td>Result of Clerks</td></tr></table>", "box:tr ;; title:1"),
+    # ids without the part that only says when the file was put there; the full address is opened
+    ('<a href="/a.pdf?v=1.4.113">Recruitment of Clerks</a><a href="/b.pdf/uuid?t=1797933817281">Recruitment of Drivers</a>'
+     '<a href="/b.pdf/uuid2?t=1797933817281&download=true">Recruitment of Nurses</a><a href="/view.php?v=12">Recruitment of Cooks</a>'
+     '<a href="/view.php?id=3&t=5">Recruitment of Tailors</a><a href="/x.pdf?id=3&t=1797933817281">Recruitment of Welders</a>', None),
+    ('<table><tr><td>3. Recruitment of Officers</td><td><a href="/o.pdf?v=2">View</a></td></tr></table>', "box:tr ;; title:1"),
+    ('[{"t": "Recruitment of Clerks", "f": "c.pdf?t=1797933817281"}, {"t": "Recruitment of Drivers on deputation", "f": "d.pdf"}]',
+     "json:title=t, file=f, base=https://files.test/"),
+]
+JANUARY = datetime(2027, 1, 10, 6, 0, tzinfo=timezone.utc)
+OLD_CASES = [  # title, text around it, last date, now
+    ("Recruitment 2024", "", None, NOW), ("Recruitment 2024", "", "2026-12-31", NOW), ("Recruitment 2025", "", None, NOW),
+    ("Recruitment 2025", "", "2026-12-31", NOW), ("Recruitment 2025", "", None, NOW.replace(month=2)),
+    ("Recruitment 2025-26", "", None, NOW), ("Recruitment 2025-2026", "", None, NOW), ("Advt 2025-11", "", None, NOW),
+    ("Post", "dated 01.01.2026", None, NOW), ("Post", "dated 01.01.2026", "", NOW), ("Post", "dated 01.09.2026", None, NOW),
+    ("Post", "", None, NOW), ("Post", "dated 01.01.2026 for the year 2027", None, NOW), ("Advt 5/2026", "dated 03.12.2025", None, NOW),
+    ("Post 2024", "extended to 20.12.2026", None, NOW), ("Post", "2024, new date 20.12.2026", None, NOW),
+    # a last date that has not passed wins, but not one more than 120 days ahead
+    ("Advt. 2024/03 (re-opened)", "", "2026-12-20", NOW), ("Advt. 2024/03", "", "2026-12-04", NOW),
+    ("Advt. 2024/03", "", "2026-12-03", NOW), ("Advt. 2024/03", "", "2027-04-03", NOW), ("Advt. 2024/03", "", "2027-04-04", NOW),
+    ("CEN 06/2024 Recruitment", "", "2026-12-31", NOW), ("Recruitment 2025-26", "", "2027-01-20", JANUARY),
+    ("Recruitment 2025-26", "", "2026-12-20", JANUARY), ("Recruitment 2025-26", "", None, JANUARY),
+    ("Recruitment 2024-25", "", "2025-03-01", JANUARY), ("Recruitment 2024-25", "", None, JANUARY),
+    # a financial year is old six months after its end, when nothing newer stands there
+    ("Apprentices FY 2025-26", "", None, datetime(2026, 9, 30, 6, 0, tzinfo=timezone.utc)),
+    ("Apprentices FY 2025-26", "", None, datetime(2026, 10, 1, 6, 0, tzinfo=timezone.utc)),
+    ("Apprentices FY 2025-26", "dated 05.11.2026", None, NOW), ("Advt HRM/2025-26/03", "", None, NOW), ("Advt HRM/2026-27/03", "", None, NOW),
+    ("Apprentices 2025\u201326", "", None, NOW), ("File 2025-11", "2026", None, NOW),
+    ("Post", "08.04.2026", None, NOW), ("Post", "07.04.2026", None, NOW), ("Post", "dated 31.02.2026", None, NOW),
+]
+
+
+def notice_rows(text, url, fetch_filter, now):
+    notices, readable = read_page(text, url, fetch_filter, now)
+    return {"notices": [vars(n) for n in notices], "readable": readable}
+
+
 def snippet_cases():
-    return [{"html": html, "filter": fetch_filter, "url": PAGE, "year": NOW.year,
-             "notices": [vars(n) for n in find_notices(html, PAGE, fetch_filter, NOW)],
+    return [{"html": html, "filter": fetch_filter, "url": PAGE, **notice_rows(html, PAGE, fetch_filter, NOW),
              "advert_pdf": find_advert_pdf(html, PAGE), "page_text": page_text(html)}
-            for html, fetch_filter in SNIPPETS]
+            for html, fetch_filter in SNIPPETS + HINT_SNIPPETS]
+
+
+def old_cases():
+    return [{"title": title, "around": around, "last_date": last_date, "now": now.isoformat(),
+             "old": is_old(title, around, now, last_date)} for title, around, last_date, now in OLD_CASES]
 
 
 def sha(text):
@@ -228,10 +350,22 @@ def page_cases():
     for name, item in json.loads(index_file.read_text(encoding="utf-8")).items():
         html = (FIXTURES / item["file"]).read_bytes().decode("utf-8", "replace")
         text = page_text(html)
-        cases.append({"name": name, "file": item["file"], "url": item["final_url"], "year": 2026,
-                      "notices": [vars(n) for n in find_notices(html, item["final_url"], None, NOW.replace(year=2026))],
+        cases.append({"name": name, "file": item["file"], "url": item["final_url"],
+                      "notices": [vars(n) for n in find_notices(html, item["final_url"], None, NOW)],
                       "page_text_sha256": sha(text), "page_text_length": len(text)})
     return cases
+
+
+def hint_page_cases():
+    """The pages of migration step 25 with their hints (companies.fetch_filter), as saved on the day in the index."""
+    index_file = FIXTURES / "step25" / "index.json"
+    if not index_file.exists():
+        return []
+    index = json.loads(index_file.read_text(encoding="utf-8"))
+    now = datetime.fromisoformat(index["now"])
+    return [{"name": item["name"], "file": f"step25/{item['file']}", "url": item["url"], "filter": item["filter"],
+             "now": index["now"], **notice_rows((FIXTURES / "step25" / item["file"]).read_bytes().decode("utf-8", "replace"),
+                                                 item["url"], item["filter"], now)} for item in index["pages"]]
 
 
 def pypdf_texts():
@@ -339,13 +473,15 @@ class Repo:
         self.company["last_checked_at"] = "now"
 
 
-def scenario(name, steps):
-    """steps: [{fetched: [[id, last_date or None, url or None]], reads: [[text, date, scanned] or 'error'], now}]"""
-    company = {"id": "c", "name": "c", "ats_type": "psu", "ats_slug": PAGE, "last_checked_at": None}
+def scenario(name, steps, fetch_filter=None):
+    """steps: [{fetched: [[id, last_date or None, url or None, details or None]], reads: [[text, date, scanned] or 'error'], now}]"""
+    company = {"id": "c", "name": "c", "ats_type": "psu", "ats_slug": PAGE, "last_checked_at": None,
+               "fetch_filter": fetch_filter}
     repo = Repo(company)
     for step in steps:
         jobs = [Job(external_id=ext, title=f"Notice {ext}", location="", url=url or f"https://psu.test/{ext}.pdf",
-                    last_date=last_date) for ext, last_date, url in step["fetched"]]
+                    last_date=last_date, details=details, unverified=ext == psu.NO_NOTICES)
+                for ext, last_date, url, details in step["fetched"]]
         reads = [OSError("down") if read == "error" else tuple(read) for read in step.get("reads", [])]
         now = datetime.fromisoformat(step["now"]) if "now" in step else NOW
         with patch.object(psu, "read_notice", side_effect=reads) as opened, patch.object(psu, "DELAY_SECONDS", 0), \
@@ -359,11 +495,11 @@ def scenario(name, steps):
             "waiting": sorted(repo.waiting),
             "checked": company["last_checked_at"] == "now",
         }
-    return {"name": name, "steps": steps}
+    return {"name": name, "filter": fetch_filter, "steps": steps}
 
 
-def j(ext, last_date=None, url=None):
-    return [str(ext), last_date, url]
+def j(ext, last_date=None, url=None, details=None):
+    return [str(ext), last_date, url, details]
 
 
 SCANNED = [None, None, True]
@@ -414,6 +550,37 @@ def scenario_cases():
             {"fetched": [j(1, ""), j(2, "2026-12-05")]},
             {"fetched": [j(1, "2026-12-01"), j(2, "")], "now": "2026-12-08T06:00:00+00:00"},
         ]),
+        scenario("a notice with a date on the page that could not be opened is opened later", [
+            {"fetched": [j(1, "2026-12-20")], "reads": ["error"]},
+            {"fetched": [j(1, "2026-12-20")], "reads": [["Diploma", None, False]]},
+        ]),
+        scenario("a notice that was away (half-loaded page) is opened again quietly; with a later last date it alerts", [
+            {"fetched": [j(1, "2026-12-20"), j(2), j(3)], "reads": [["Diploma", None, False]] * 3},
+            {"fetched": [j(3)]},
+            {"fetched": [j(1, "2026-12-20"), j(2, "2026-12-20"), j(3)], "reads": []},
+            {"fetched": [j(3)]},
+            {"fetched": [j(1, "2026-12-30"), j(2), j(3)], "reads": []},
+        ]),
+        scenario("a readable list without openings closes what we had; it is no first notice and no alert", [
+            {"fetched": [j(psu.NO_NOTICES)]},
+            {"fetched": [j(1)], "reads": [["Diploma", None, False]]},
+            {"fetched": [j(psu.NO_NOTICES)]},
+        ]),
+        scenario("a notice without its own link is not opened and shows the page", [
+            {"fetched": [j(PAGE + "#clerk", None, PAGE + "?x=1", psu.NOTHING_FOUND)]},
+            {"fetched": [j(PAGE + "#clerk", None, PAGE, psu.NOTHING_FOUND), j(PAGE + "#driver", "2026-12-20", PAGE, psu.NOTHING_FOUND)]},
+        ]),
+        scenario("keep: a notice that left a list of newest entries stays open until its last date", [
+            {"fetched": [j(1, "2026-12-20"), j(2), j(3, "2026-12-10")], "reads": [["Diploma", None, False]] * 3},
+            {"fetched": [j(4)], "reads": [["Diploma", None, False]]},
+            {"fetched": [j(4)], "now": "2026-12-12T06:00:00+00:00"},
+        ], "first:5 ;; keep:yes"),
+        scenario("first: an old notice that moves up is stored without an alert, a new one on top alerts", [
+            {"fetched": [j(1), j(2)], "reads": [["Diploma", None, False]] * 2},
+            {"fetched": [j(2), j(3)], "reads": [["Diploma", None, False]]},
+            {"fetched": [j(4), j(2)], "reads": [["Diploma", None, False]]},
+            {"fetched": [j(5), j(6)], "reads": [["Diploma", None, False]] * 2},
+        ], "first:2"),
     ]
 
 
@@ -431,14 +598,16 @@ def main():
         "unquote": unquotes,
         "rules": rule_cases(),
         "snippets": snippet_cases(),
+        "old": old_cases(),
         "pages": page_cases(),
+        "hint_pages": hint_page_cases(),
         "notice_pages": notice_page_cases(),
         "pdfs": pdf_cases(texts),
         "scenarios": scenario_cases(),
     }
     OUT.write_text(json.dumps(cases, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     print(f"Wrote {OUT} ({OUT.stat().st_size // 1024} KB): {len(cases['parser'])} parser, {len(urls)} url, "
-          f"{len(cases['rules'])} rule, {len(cases['pages'])} page, {len(cases['pdfs'])} PDF, "
+          f"{len(cases['rules'])} rule, {len(cases['pages'])} + {len(cases['hint_pages'])} page, {len(cases['pdfs'])} PDF, "
           f"{len(cases['notice_pages'])} notice page, {len(cases['scenarios'])} scenario cases")
 
 
