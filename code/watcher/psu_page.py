@@ -140,6 +140,8 @@ VERSION_PART = re.compile(r"(?<=\.pdf)\?v=[\d.]+$|[?&]t=\d{12,14}(?=&|$)", re.IG
 SESSION_LINK = re.compile(r"[?&;](?:token|sid|jsessionid|session\w*)=", re.IGNORECASE)
 ADVT_NUMBER = re.compile(r"\badv(?:ertisemen)?t[.\s]*(?:no[-.:\s]*)?([a-z0-9][\w./()-]*\d)", re.IGNORECASE)
 
+REAL_ENDINGS = ("pdf", "PDF", "docx", "doc")  # what a link that stops at the dot ('Advt 02.') may have lost
+
 MAX_PAGE_LETTERS = 3_000_000
 MAX_LINKS = 3000
 MAX_TITLE = 250
@@ -227,7 +229,17 @@ class _TreeBuilder(HTMLParser):
 def _read(html):
     builder = _TreeBuilder()
     builder.feed(html[:MAX_PAGE_LETTERS])
+    _repair_links(builder.links)
     return builder
+
+
+def _repair_links(links):
+    """POWERGRID links each file twice, first as 'Advt 02.' (opens nothing), then as 'Advt 02.pdf': use the real one."""
+    known = {link.attrs.get("href", "").strip() for link in links}
+    for link in links:
+        href = link.attrs.get("href", "").strip()
+        if href.endswith("."):
+            link.attrs["href"] = next((href + end for end in REAL_ENDINGS if href + end in known), href)
 
 
 def _is_document_link(node):
@@ -447,6 +459,11 @@ def _financial_years(text):
     return ends, FINANCIAL_YEAR.sub(take, text)
 
 
+def _names_a_year(text):
+    ends, rest = _financial_years(text)
+    return bool(ends or _years(rest))
+
+
 def is_old(title, around, now, last_date=None, days=OLD_AFTER_DAYS):
     """True when a notice clearly shows an old year or date and nothing newer. around = the text and address near it.
 
@@ -511,7 +528,8 @@ def find_notices(html, page_url, fetch_filter=None, now=None, title_ids=False, l
     now = now or datetime.now(INDIA_TIME)
     wanted = re.compile(fetch_filter, re.IGNORECASE) if fetch_filter else None
     page_key = page_url.split("#")[0].rstrip("/")
-    best = {}  # (title, table row) -> (score, Notice); several documents can belong to one opening
+    copies = {}  # (title, table row) -> [(score, alone, Notice)]; several documents can belong to one opening
+    old = {}  # (title, table row) -> best score of its documents that are old
 
     for link in _read(html).links[:MAX_LINKS]:
         if not _is_document_link(link):
@@ -551,21 +569,30 @@ def find_notices(html, page_url, fetch_filter=None, now=None, title_ids=False, l
         nearby = _surroundings(link)
         last_date = read_last_date(nearby)
         folder = UPLOAD_FOLDER.search(parts.path)
-        if is_old(title, f"{about_link} {nearby} {folder.group() if folder else ''}", now, last_date):
+        around = f"{about_link} {nearby} {folder.group() if folder else ''}"
+        broken = parts.path.endswith(".")  # no real copy on the page: any other document is better
+        score = _document_score(own_text, about_link, is_pdf) - 9 * broken
+        # Two table rows with the same words are two notices (BARC); elsewhere the same title is the same notice.
+        key = (re.sub(r"\W+", "", title.lower()), id(row) if row is not None else None)
+        if is_old(title, around, now, last_date):
+            old[key] = max(score, old.get(key, score))
             if left_out is not None:
                 left_out.append(title)
             continue
 
-        score = _document_score(own_text, about_link, is_pdf)
         notice_id = _title_id(title, page_url) if title_ids else _notice_id(url, title, page_url)
         notice = Notice(notice_id, title, url, last_date)
-        # Two table rows with the same words are two notices (BARC); elsewhere the same title is the same notice.
-        key = (re.sub(r"\W+", "", title.lower()), id(row) if row is not None else None)
-        if key not in best or score > best[key][0]:
-            best[key] = (score, notice)
+        # On its own: it names the notice itself (NFC uses one title every year) or has a date.
+        alone = not broken and (descriptive or bool(last_date) or _names_a_year(around.replace(title, " ")))
+        copies.setdefault(key, []).append((score, alone, notice))
 
     notices = {}
-    for _score, notice in best.values():
+    for key, found in copies.items():
+        # The advertisement is old: its Hindi copy or 'Apply online' link without any date is not a new notice.
+        found = [copy for copy in found if copy[1] or key not in old or copy[0] > old[key]]
+        if not found:
+            continue
+        notice = max(found, key=lambda copy: copy[0])[2]  # the first one with the highest score
         # ISRO lists one notice several times ('Inviting applications...', 'Extension of time...'):
         # keep one, with the latest date.
         same = notices.get(notice.external_id)
