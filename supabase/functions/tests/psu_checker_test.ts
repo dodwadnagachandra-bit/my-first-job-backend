@@ -32,7 +32,7 @@ import {
 } from "../psu-checker/psu.ts";
 import { readPage } from "../psu-checker/psu_lists.ts";
 import { findAdvertPdf, findNotices, isOld, pageText } from "../psu-checker/psu_page.ts";
-import { readLastDate, summarise } from "../psu-checker/psu_rules.ts";
+import { hasPassed, readLastDate, summarise } from "../psu-checker/psu_rules.ts";
 import { findAll, py } from "../psu-checker/pyre.ts";
 import { hostname, port, unquote, urljoin, urlsplit } from "../psu-checker/urls.ts";
 
@@ -186,7 +186,9 @@ Deno.test({
     for (const name of Object.keys(old)) {
       const html = decode(await Deno.readFile(new URL(old[name].file, FIXTURES)));
       for (const [day, ids] of Object.entries(old[name].ids as Record<string, string[]>)) {
-        const now = findNotices(html, old[name].url, null, new Date(day)).map((n) => n.external_id);
+        // NTPC: adverts of its second list have their number as id since 30 Dec 2026; the ones that passed never alert
+        const now = findNotices(html, old[name].url, null, new Date(day))
+          .filter((n) => !(name === "NTPC" && hasPassed(n.last_date, new Date(day)))).map((n) => n.external_id);
         assert.deepEqual(now.filter((id) => !ids.includes(id)), [], `${name} ${day}`);
       }
     }
@@ -213,9 +215,14 @@ Deno.test({
   fn: async () => {
     const times: [number, string, number][] = [];
     let same = 0;
+    let heavy = 0;
     for (const c of CASES.pdfs) {
       const bytes = await Deno.readFile(new URL(c.file, PSU_PDFS));
       const size = bytes.length; // pdf.js takes over (empties) the buffer
+      if (size > HEAVY_PDF_BYTES) { // the Edge never opens these: the PC reads them
+        heavy++;
+        continue;
+      }
       const started = performance.now();
       const text = await pdfText(bytes, 60_000);
       times.push([performance.now() - started, c.file, size]);
@@ -226,7 +233,7 @@ Deno.test({
     }
     times.sort((a, b) => b[0] - a[0]);
     const total = times.reduce((sum, t) => sum + t[0], 0);
-    console.log(`  ${same} of ${CASES.pdfs.length} PDFs give the same facts; ${Math.round(total)} ms for all`);
+    console.log(`  ${same} of ${CASES.pdfs.length} PDFs give the same facts, ${heavy} are only for the PC; ${Math.round(total)} ms for all`);
     for (const [ms, file, size] of times.slice(0, 5)) {
       console.log(`  slowest: ${Math.round(ms)} ms  ${(size / 1e6).toFixed(1)} MB  ${file}`);
     }
@@ -344,9 +351,9 @@ Deno.test("scenarios: whole checks give the same rows, alerts and opened notices
     const db = new FakeDb({ id: "c", name: "c", ats_slug: CASES.page, fetch_filter: scenario.filter, last_checked_at: null });
     for (const [n, step] of scenario.steps.entries()) {
       const name = `${scenario.name}, step ${n + 1}`;
-      const jobs: Job[] = step.fetched.map(([id, lastDate, url, details]: (string | null)[]) => ({
+      const jobs: Job[] = step.fetched.map(([id, lastDate, url, details, dated]: (string | null)[]) => ({
         external_id: id, title: `Notice ${id}`, location: "", url: url ?? `https://psu.test/${id}.pdf`, posted_at: null,
-        details, last_date: lastDate, unverified: id === NO_NOTICES,
+        details, last_date: lastDate, dated, unverified: id === NO_NOTICES,
       }));
       const reads = [...(step.reads ?? [])];
       let opened = 0;
@@ -410,6 +417,7 @@ Deno.test("checker: a full check is marked as checked by the Edge; new notices w
   assert.equal(report.closed, 1); // "old" left the page
   assert.equal(db.rows.get("old")!.is_open, false);
   assert.equal(report.new_jobs, 1);
+  assert.ok(!("old_news" in report));
   assert.deepEqual(db.calls.filter((c) => c.startsWith("checked")), ["checked a edge"]);
   const [id] = [...db.waiting];
   // the page's own date (13-Dec-2026) wins over the document's, as in Python
@@ -430,6 +438,7 @@ Deno.test("checker: the first check stores without alerts", async () => {
 
 Deno.test("checker: new notices with no time to open them are NOT stored and the company is freed", async () => {
   const db = new FakeDb(company("a"));
+  db.rows.set("known", { title: "Known", url: "u", details: "x", last_date: null, is_open: true }); // else: an old list
   let allowed = 2;
   const deps = testDeps({
     download: () => Promise.resolve([CASES.page, manyNotices(5)]),
@@ -439,15 +448,44 @@ Deno.test("checker: new notices with no time to open them are NOT stored and the
   const report = await checkCompany(db.company, db, deps, NOW);
   assert.equal(report.status, "partial");
   assert.equal(report.deferred, 3);
-  assert.equal(db.rows.size, 2); // the two opened ones
+  assert.equal(db.rows.size, 3); // the known one and the two opened ones
   assert.ok(db.calls.includes("free a"));
   assert.ok(!db.calls.some((c) => c.startsWith("checked")), "not marked as checked");
   // the next call finds the other three as new and stores them
   allowed = 10;
   const next = await checkCompany(db.company, db, deps, NOW);
   assert.equal(next.status, "checked");
-  assert.equal(db.rows.size, 5);
+  assert.equal(db.rows.size, 6);
   assert.equal(db.waiting.size, 5);
+});
+
+Deno.test("checker: a whole old list where none was open before is stored at once, also without time; never announced", async () => {
+  for (const problem of ["no time", "too heavy", "stopped by the deadline"]) {
+    const db = new FakeDb(company("a")); // checked before, never a notice stored
+    let allowed = problem === "no time" ? 1 : 10;
+    let bad = problem !== "no time";
+    const logs: string[] = [];
+    const deps = testDeps({
+      log: (message) => logs.push(message),
+      download: () => Promise.resolve([CASES.page, manyNotices(5)]),
+      readNotice: () => {
+        if (!bad) return Promise.resolve(["Diploma", null, false]);
+        return Promise.reject(problem === "too heavy" ? new HeavyPdfError("x") : new OutOfTimeError("x"));
+      },
+      mayOpen: () => allowed-- > 0,
+    });
+    const report = await checkCompany(db.company, db, deps, NOW);
+    assert.equal(report.status, problem === "too heavy" ? "heavy" : "checked", problem);
+    assert.equal(db.rows.size, 5, problem);
+    assert.equal(report.old_news, 5, problem);
+    assert.ok(logs.includes(`5 notices stored quietly as old news (${db.company.name})`), problem);
+    allowed = 100;
+    bad = false;
+    await checkCompany(db.company, db, deps, NOW);
+    await checkCompany(db.company, db, deps, NOW);
+    assert.equal(db.waiting.size, 0, problem);
+    assert.ok([...db.rows.values()].every((row) => row.details?.includes("Diploma")), "the details are filled in later");
+  }
 });
 
 Deno.test("checker: a PDF too heavy for the Edge leaves the details to the PC (not marked as Edge-checked)", async () => {
@@ -630,7 +668,8 @@ Deno.test("makePsuDeps: one second between requests to the same site, also from 
 });
 
 Deno.test("a call Supabase stops (546) at any moment loses no notice and announces none twice", async () => {
-  const pageHtml = manyNotices(4);
+  // a date of these days: the first notices of a site that had none (undated, so many at once would be an old list)
+  const pageHtml = new TextEncoder().encode(new TextDecoder().decode(manyNotices(4)).replaceAll("</li>", " dated 01.12.2026</li>"));
   const deps = testDeps({
     download: () => Promise.resolve([CASES.page, pageHtml]),
     readNotice: (url) => Promise.resolve(["Diploma", url.includes("n3") ? "2026-12-01" : null, false]), // n3 is closed
