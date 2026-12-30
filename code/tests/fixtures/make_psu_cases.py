@@ -41,6 +41,11 @@ PDFJS_DIFFERENCES = {
         "last_date": "2026-10-31", "details": "Age limit: 56 years",
         "why": "pypdf misses the sentence 'The last date for receipt of application is 31.10.2026'; pdf.js reads it",
     },
+    "www.eximbankindia.in/Detailed_SRD_Advertisement_for_Website_11-09-2026-b8db658b.pdf": {
+        "last_date": "", "details": "Open the notice to see the details",
+        "why": "pypdf puts more spaces and lines between 'registration' and 'candidates who have changed their name', so it is "
+               "just too far away to look like a changed last date; both readers store no last date",
+    },
     "www.scl.gov.in/Adv_DG_11072026E-7c912631.pdf": {
         "last_date": None,
         "details": "Qualification mentioned: B.E/B.Tech, Electronics/ECE, Diploma | Age limit: 50, 58 years (depends on the post)",
@@ -139,6 +144,14 @@ RULE_TEXTS = [
     "Last date for payment of fee: 10.12.2026", "Last date 31.02.2026", "Certificate issued on or before 10.12.2026",
     "Candidates born on or before 10.12.2000", "Last date 10.12.2026 for post A. Last date 12.12.2026 for post B",
     "Closing date of registration in GOAPS (without late fee) 27th September 2026",
+    # SSC: the fee has its own, later last date; the Coast Guard's papers must stay valid until 31 Dec 2027
+    "Last date and time for receipt of online applications 30.09.2026 (23:00 hrs) Last date and time for online fee payment 01.10.2026",
+    "Last date and time for receipt of Online Application Form 22.09.2026 Last date and time for making online fee payment 23.09.2026",
+    "uploaded on or before closing date of application and the validity of all documents has to be at least up to 31 Dec 27 during",
+    "Last date for receipt of valid applications: 15.01.2027", "Last date 15.01.2027, certificate valid up to 31.03.2027",
+    "closing date of application and certificates valid upto 31.12.2027", "closing date, papers valid till 31.12.2027",
+    "Applications will be accepted 'Online only' from 06 OCT (1100 HRS) TO 21 OCT 26 (1730 HRS). Candidates are to login",
+    "Application will be accepted online from 01.12.2026 to 21.12.2026 (6 PM)", "Applications accepted from all States up to 21.12.2026",
     "Last date to apply has been extended from 01.12.2026 to 15.12.2026", "Last date (earlier 01.12.2026) now 15.12.2026",
     "Last Date : 25-Nov-2026 Date Extended : 15-Dec-2026", "Last date 25.11.2026 extended by two weeks",
     "Last date 25.11.2026. Extended by two weeks",
@@ -233,6 +246,14 @@ JSON_HINT = "json:title=subject, last=end, date=issued, file=file, base=https://
 SHOW_MORE = """<div><h3>Recruitment of Officer Trainees Advt No. 02/2026</h3>
     <div><a href="files/Advt%2002_2026.">Detailed Advertisement</a> <a href="n6.">Notice-6 dated 01.09.2026</a></div>
     <div class="more"><a href="files/Advt%2002_2026.pdf">Detailed Advertisement</a> Notice-1 dated 02.03.2026</div></div>"""
+CARD = """<li><div><h5>Advt No. {0} - Open <a href="login.php">Apply</a> <span>Time Left: --</span></h5>
+    <ul><li><b>Advertisement text: </b>{1}</li></ul><ul><li><a href="view.php?token={0}a">Adv English</a></li>
+    <li><b>Application Start dt: </b>2026-11-{2}</li><li><b>End dt: </b>2026-12-{2}</li></ul>
+    <ul><li>(Dated: 2026-11-{2}): Recruitment of Assistant Officer (Communication), Advt.{0}. Portal open to {2}-12-2026</li>
+    <li><a href="view.php?token={0}b">Short Ad</a></li></ul></div></li>"""
+NTPC_LISTS = """<ul><li><div><h5>Recruitment of Assistant Officer (Communication), Advt.20/26. Portal open to 12-12-2026</h5>
+    <ul><li><a href="view.php?token=x">Adv English</a></li><li>End dt: 2026-12-12</li></ul></div><a href="login.php">Apply</a></li></ul>
+    <ul class=second>""" + CARD.format("20/26", "Assistant Officer", 12) + CARD.format("19/26", "Assistant Officer", 14) + "</ul>"
 SNIPPETS += [(html, None) for html in (
     SHOW_MORE,
     SHOW_MORE.replace("Advt%2002_2026.pdf", "X").replace("Advt%2002_2026.", "Advt%2002_2026.pdf").replace("X", "Advt%2002_2026."),
@@ -248,6 +269,10 @@ SNIPPETS += [(html, None) for html in (
         <li><a href="KP_29.pdf">Recruitment of Executives</a> dated 02.11.2026</li></ul>""",
     """<ul><li><a href="iti-2.pdf">Engagement of ITI Apprentices for one year</a></li>
         <li><a href="iti_02.03.2026.pdf">Engagement of ITI Apprentices for one year</a></li></ul>""",
+    # NTPC, Dec 2026: the same adverts in a second list with their own words, a log-in link and no lasting links
+    NTPC_LISTS,
+    NTPC_LISTS.replace("Advt.20/26", "at Barh").replace("Advt No. 20/26", "Advt No. Barh/02/2026"),
+    NTPC_LISTS[NTPC_LISTS.index("<ul class=second>"):],
     """<ul><li><a href="old">Recruitment of Drivers</a> dated 02.03.2026</li><li><a href="advt.pdf">Recruitment of Drivers</a></li></ul>""",
 )]
 
@@ -380,14 +405,17 @@ def page_cases():
 
 def hint_page_cases():
     """The pages of migration step 25 with their hints (companies.fetch_filter), as saved on the day in the index."""
-    index_file = FIXTURES / "step25" / "index.json"
-    if not index_file.exists():
-        return []
-    index = json.loads(index_file.read_text(encoding="utf-8"))
-    now = datetime.fromisoformat(index["now"])
-    return [{"name": item["name"], "file": f"step25/{item['file']}", "url": item["url"], "filter": item["filter"],
-             "now": index["now"], **notice_rows((FIXTURES / "step25" / item["file"]).read_bytes().decode("utf-8", "replace"),
-                                                 item["url"], item["filter"], now)} for item in index["pages"]]
+    cases = []
+    for folder in ("step25", "step27"):  # step27: SSC and NTPC as they were on 30 Dec 2026
+        index_file = FIXTURES / folder / "index.json"
+        if not index_file.exists():
+            return []
+        index = json.loads(index_file.read_text(encoding="utf-8"))
+        now = datetime.fromisoformat(index["now"])
+        cases += [{"name": item["name"], "file": f"{folder}/{item['file']}", "url": item["url"], "filter": item["filter"],
+                   "now": index["now"], **notice_rows((FIXTURES / folder / item["file"]).read_bytes().decode("utf-8", "replace"),
+                                                       item["url"], item["filter"], now)} for item in index["pages"]]
+    return cases
 
 
 def pypdf_texts():
@@ -496,14 +524,14 @@ class Repo:
 
 
 def scenario(name, steps, fetch_filter=None):
-    """steps: [{fetched: [[id, last_date or None, url or None, details or None]], reads: [[text, date, scanned] or 'error'], now}]"""
+    """steps: [{fetched: [[id, last_date, url, details, dated (each or None)]], reads: [[text, date, scanned] or 'error'], now}]"""
     company = {"id": "c", "name": "c", "ats_type": "psu", "ats_slug": PAGE, "last_checked_at": None,
                "fetch_filter": fetch_filter}
     repo = Repo(company)
     for step in steps:
         jobs = [Job(external_id=ext, title=f"Notice {ext}", location="", url=url or f"https://psu.test/{ext}.pdf",
-                    last_date=last_date, details=details, unverified=ext == psu.NO_NOTICES)
-                for ext, last_date, url, details in step["fetched"]]
+                    last_date=last_date, details=details, dated=dated, unverified=ext == psu.NO_NOTICES)
+                for ext, last_date, url, details, dated in step["fetched"]]
         reads = [OSError("down") if read == "error" else tuple(read) for read in step.get("reads", [])]
         now = datetime.fromisoformat(step["now"]) if "now" in step else NOW
         with patch.object(psu, "read_notice", side_effect=reads) as opened, patch.object(psu, "DELAY_SECONDS", 0), \
@@ -520,8 +548,8 @@ def scenario(name, steps, fetch_filter=None):
     return {"name": name, "filter": fetch_filter, "steps": steps}
 
 
-def j(ext, last_date=None, url=None, details=None):
-    return [str(ext), last_date, url, details]
+def j(ext, last_date=None, url=None, details=None, dated=None):
+    return [str(ext), last_date, url, details, dated]
 
 
 SCANNED = [None, None, True]
@@ -587,6 +615,31 @@ def scenario_cases():
             {"fetched": [j("Advt 02.pdf"), j("Posts 2026.pdf"), j(3)], "reads": [["Diploma", None, False]] * 3},
             {"fetched": [j("Advt 02."), j("Posts 2026."), j(3)], "reads": [["Diploma", None, False]] * 2},
             {"fetched": [j("Advt 02.pdf"), j("Posts 2026.pdf"), j(3)], "reads": [["Diploma", None, False]] * 2},
+        ]),
+        scenario("SSC, 29 Dec 2026: a list without openings suddenly has adverts of September: stored, not announced", [
+            {"fetched": [j(psu.NO_NOTICES)]},
+            {"fetched": [j("je", dated="2026-09-02"), j("chsl", dated="2026-09-07"), j("cgept", dated="2026-10-06"), j("new", dated="2026-12-01")],
+             "reads": [["Diploma", None, False], ["Diploma", "2026-10-07", False], ["Diploma", "2027-12-31", False], ["Diploma", None, False]]},
+            {"fetched": [j("steno", dated="2026-11-03"), j("capf", dated="2026-08-02"), j("next", dated="2026-12-04")],
+             "reads": [["Diploma", None, False], ["Diploma", "2026-12-30", False], ["Diploma", None, False]]},
+        ], "json:title=t, date=d ;; keep:yes"),
+        scenario("the first notice of a site that had none is announced: undated, dated lately, or still open", [
+            {"fetched": [j(psu.NO_NOTICES)]},
+            {"fetched": [j(1), j(2)], "reads": [["Diploma", None, False]] * 2},
+            {"fetched": [j(psu.NO_NOTICES)]},
+            {"fetched": [j(3, dated="2026-11-20"), j(4, "2026-12-20", dated="2026-09-01"), j(5, dated="2026-09-01")],
+             "reads": [["Diploma", None, False]] * 3},
+        ]),
+        scenario("a page nothing was recognised on, then a whole old list: quiet, except what is open for sure", [
+            {"fetched": []},
+            {"fetched": [j(1), j(2), j(3), j(4)],
+             "reads": [["Diploma", None, False], ["Diploma", "", False], ["Diploma", "2026-12-24", False], ["Diploma", None, False]]},
+            {"fetched": [j(1), j(2), j(3), j(4), j(5), j(6), j(7)], "reads": [["Diploma", None, False]] * 3},
+        ]),
+        scenario("a list that was empty for some time: known notices come back quietly, three unknown undated ones too", [
+            {"fetched": [j(1), j(2)], "reads": [["Diploma", None, False]] * 2},
+            {"fetched": [j(psu.NO_NOTICES)]},
+            {"fetched": [j(1), j(2), j(3), j(4), j(5)], "reads": [["Diploma", None, False]] * 5},
         ]),
         scenario("a readable list without openings closes what we had; it is no first notice and no alert", [
             {"fetched": [j(psu.NO_NOTICES)]},
