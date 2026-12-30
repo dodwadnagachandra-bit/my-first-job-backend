@@ -10,6 +10,7 @@ from unittest.mock import MagicMock, patch
 from tests.test_checker import FakeRepository
 from watcher import psu, psu_download, psu_rules
 from watcher.checker import check_company, run_all
+from watcher.detector import CheckResult
 from watcher.models import Job
 from watcher.psu_page import find_advert_pdf, find_notices
 from watcher.repository import SupabaseRepository
@@ -399,6 +400,52 @@ class CheckTests(unittest.TestCase):
         self.check([job(2)])
         self.assertEqual(self.check([job(1), job(2)], [OSError("down")]), ([], 1))  # opened again, not announced again
         self.assertEqual(self.repo.notices["c", "1"], ("Qualification mentioned: Diploma", None))
+
+
+class OldNewsTests(unittest.TestCase):
+    """Which new notices of a company checked before are announced (psu._old_finds in psu.complete). NOW = 4 Dec 2026."""
+
+    def complete(self, new, stored=None, hint=None):
+        """Returns (ids announced, number stored quietly as old news). The notices have details, so nothing is opened."""
+        new = [Job(external_id=str(i), title="Recruitment", location="", url=f"https://psu.test/{i}", details=psu.NOTHING_FOUND,
+                   last_date=last_date, dated=dated) for i, (last_date, dated) in enumerate(new)]
+        result = CheckResult(to_store=new, to_notify=new)
+        with patch.object(psu, "read_notice", side_effect=AssertionError("nothing to open")):
+            psu.complete(result, new, stored or {}, "https://psu.test/", NOW, fetch_filter=hint)
+        self.assertEqual(len(result.to_store), len(new))  # quiet or not: every notice is stored
+        return [job.external_id for job in result.to_notify], result.old_news
+
+    OPEN = {"known": {"is_open": True, "details": "x", "last_date": None}}
+    CLOSED = {"known": {"is_open": False, "details": "x", "last_date": None}}
+    LONG_AGO, LATELY = "2026-11-03", "2026-11-04"  # 31 and 30 days before NOW
+    JSON = "json:title=t, date=d"
+
+    def test_undated_notices_where_nothing_was_open(self):
+        for stored in ({}, self.CLOSED):
+            self.assertEqual(self.complete([(None, None)] * 3, stored), ([], 3))
+            self.assertEqual(self.complete([(None, None)] * 2, stored), (["0", "1"], 0))
+        self.assertEqual(self.complete([(None, None)] * 3, self.OPEN), (["0", "1", "2"], 0))
+
+    def test_a_last_date_ahead_is_always_news(self):
+        self.assertEqual(self.complete([("2026-12-04", self.LONG_AGO)] + [(None, None)] * 3), (["0"], 3))
+        self.assertEqual(self.complete([("2026-12-20", self.LONG_AGO)], hint=self.JSON), (["0"], 0))
+        self.assertEqual(self.complete([("2027-12-31", self.LONG_AGO)], hint=self.JSON), ([], 1))  # too far ahead to be true
+
+    def test_dated_notices(self):
+        old, lately = (None, self.LONG_AGO), (None, self.LATELY)
+        self.assertEqual(self.complete([old, lately]), (["1"], 1))
+        self.assertEqual(self.complete([old, lately], self.OPEN), (["0", "1"], 0))  # a page, with notices open: news
+        self.assertEqual(self.complete([old, lately], self.OPEN, self.JSON), (["1"], 1))  # a JSON list: never news
+
+    def test_the_check_logs_the_number_with_the_company(self):
+        company = psu_company()
+        repo = FakeRepository([company])
+        jobs = [Job(external_id=str(i), title="t", location="", url="https://psu.test/", details="x") for i in range(3)]
+        check_company(company, repo, fetch=lambda *a: [], now=NOW)  # nothing recognised: counts as the first check
+        with self.assertLogs("watcher", "INFO") as logs:
+            result = check_company(company, repo, fetch=lambda *a: jobs, now=NOW)
+        self.assertEqual(result.to_notify, [])
+        self.assertIn(f"3 notices stored quietly as old news ({company['name']})", "\n".join(logs.output))
 
 
 class QueueTests(unittest.TestCase):

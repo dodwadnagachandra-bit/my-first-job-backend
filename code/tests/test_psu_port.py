@@ -59,7 +59,9 @@ class PsuPortFixtureTests(unittest.TestCase):
         self.assertSection("pages", make.page_cases())
 
     def test_saved_pages_give_no_id_the_old_reader_did_not_give(self):
-        """Compared by id, on several days: which copy of a notice is old depends on the day (POWERGRID, 28 Dec 2026)."""
+        """Compared by id, on several days: which copy of a notice is old depends on the day (POWERGRID, 28 Dec 2026).
+        Allowed: adverts of NTPC's second list that got their number as id (30 Dec 2026), only while their last date has
+        passed, because those never alert."""
         if not (make.FIXTURES / "index.json").exists():
             self.skipTest("saved pages are only on King's PC (downloads/psu_fixtures)")
         pages = json.loads((FIXTURES / "psu_old_ids.json").read_text(encoding="utf-8"))["pages"]
@@ -68,7 +70,9 @@ class PsuPortFixtureTests(unittest.TestCase):
             html = (make.FIXTURES / page["file"]).read_bytes().decode("utf-8", "replace")
             for day, old_ids in page["ids"].items():
                 with self.subTest(page=name, day=day):
-                    ids = {n.external_id for n in make.find_notices(html, page["url"], None, datetime.fromisoformat(day))}
+                    now = datetime.fromisoformat(day)
+                    ids = {n.external_id for n in make.find_notices(html, page["url"], None, now)
+                           if not (name == "NTPC" and make.psu_rules.has_passed(n.last_date, now))}
                     self.assertEqual(ids - set(old_ids), set())
 
     def test_powergrid_real_files_come_back_quietly_and_broken_links_close(self):
@@ -100,8 +104,8 @@ class PsuPortFixtureTests(unittest.TestCase):
         self.assertFalse(any(repo.rows[ext]["is_open"] for ext in broken))
 
     def test_saved_pages_with_hints(self):
-        if not (make.FIXTURES / "step25" / "index.json").exists():
-            self.skipTest("saved pages are only on King's PC (downloads/psu_fixtures/step25)")
+        if not all((make.FIXTURES / folder / "index.json").exists() for folder in ("step25", "step27")):
+            self.skipTest("saved pages are only on King's PC (downloads/psu_fixtures/step25 and step27)")
         self.assertSection("hint_pages", make.hint_page_cases())
 
     def test_saved_pdf_rules(self):
