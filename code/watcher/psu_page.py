@@ -140,6 +140,8 @@ VERSION_PART = re.compile(r"(?<=\.pdf)\?v=[\d.]+$|[?&]t=\d{12,14}(?=&|$)", re.IG
 SESSION_LINK = re.compile(r"[?&;](?:token|sid|jsessionid|session\w*)=", re.IGNORECASE)
 ADVT_NUMBER = re.compile(r"\badv(?:ertisemen)?t[.\s]*(?:no[-.:\s]*)?([a-z0-9][\w./()-]*\d)", re.IGNORECASE)
 
+# NTPC's second list of the same adverts: 'Advt No. 20/26 - Open ... Advertisement text: Assistant Officer'
+PANEL_LABEL = re.compile(r"^.*?\badvertisement\s+text\s*:\s*(?=\S)", re.IGNORECASE)
 REAL_ENDINGS = ("pdf", "PDF", "docx", "doc")  # what a link that stops at the dot ('Advt 02.') may have lost
 
 MAX_PAGE_LETTERS = 3_000_000
@@ -162,6 +164,7 @@ class Notice:
     url: str
     last_date: Optional[str] = None  # 'YYYY-MM-DD' when the page shows it, '' when the page is unclear about it
     has_document: bool = True  # False: the page has no link for this notice, so there is nothing to open
+    dated: Optional[str] = None  # the newest date (not in the future) the list shows for it, 'YYYY-MM-DD'
 
 
 class _Node:
@@ -496,6 +499,15 @@ def is_old(title, around, now, last_date=None, days=OLD_AFTER_DAYS):
     return bool(dates) and newest <= max(dates).year and max(dates) < today - timedelta(days=days)
 
 
+def newest_date(text, now):
+    """The newest full date (or month of an upload folder, as its 28th) in a text that is not in the future, or None."""
+    days = [day for day in map(parse_date, FULL_DATE.findall(text)) if day]
+    days += [parse_date(f"{folder.group()[1:-1].replace('/', '-')}-28") for folder in UPLOAD_FOLDER.finditer(text)]
+    today = now.astimezone(INDIA_TIME).date()
+    past = [min(day, today) if day.day == 28 and (day.year, day.month) == (today.year, today.month) else day for day in days]
+    return max((day.isoformat() for day in past if day <= today), default=None)
+
+
 def document_id(url):
     """The address without the part that only says when the file was put there ('?t=1797933817281', 'x.pdf?v=1.4')."""
     short = VERSION_PART.sub("", url)
@@ -511,6 +523,30 @@ def _title_id(title, page_url):
     number = ADVT_NUMBER.search(title)
     name = number.group(1) if number else title
     return f"{page_url}#{re.sub(r'[^a-z0-9]+', '-', name.lower()).strip('-')[:150]}"
+
+
+def _panel_card(link):
+    """The biggest box around a link of a second list that is about one advert only."""
+    node = best = link
+    for _ in range(MAX_CLIMB):
+        node = node.parent
+        if node is None or _text(node).lower().count("advertisement text") > 1:
+            break
+        best = node
+    return best
+
+
+def _panel_id(nearby, notice, others, page_url):
+    """The id of a notice of a second list: of the notice of the first list with its advert number or that it names in
+    full, else its advert number."""
+    number = _title_id(nearby, page_url) if ADVT_NUMBER.search(nearby) else ""
+    for other in others:
+        if number and ADVT_NUMBER.search(other.title) and _title_id(other.title, page_url) == number:
+            return other.external_id
+    for other in others:
+        if len(other.title) > 20 and other.title[:100] in nearby:
+            return other.external_id
+    return number or notice.external_id
 
 
 def keep_one_language(notices):
@@ -529,6 +565,7 @@ def find_notices(html, page_url, fetch_filter=None, now=None, title_ids=False, l
     wanted = re.compile(fetch_filter, re.IGNORECASE) if fetch_filter else None
     page_key = page_url.split("#")[0].rstrip("/")
     copies = {}  # (title, table row) -> [(score, alone, Notice)]; several documents can belong to one opening
+    panel = {}  # the same key -> text around a notice of a second list (PANEL_LABEL)
     old = {}  # (title, table row) -> best score of its documents that are old
 
     for link in _read(html).links[:MAX_LINKS]:
@@ -573,6 +610,9 @@ def find_notices(html, page_url, fetch_filter=None, now=None, title_ids=False, l
         broken = parts.path.endswith(".")  # no real copy on the page: any other document is better
         score = _document_score(own_text, about_link, is_pdf) - 9 * broken
         # Two table rows with the same words are two notices (BARC); elsewhere the same title is the same notice.
+        # NTPC: every card of its second list is one advert (panel), also when an older one had the same title.
+        label = PANEL_LABEL.match(title)
+        row = _panel_card(link) if label else row
         key = (re.sub(r"\W+", "", title.lower()), id(row) if row is not None else None)
         if is_old(title, around, now, last_date):
             old[key] = max(score, old.get(key, score))
@@ -581,24 +621,33 @@ def find_notices(html, page_url, fetch_filter=None, now=None, title_ids=False, l
             continue
 
         notice_id = _title_id(title, page_url) if title_ids else _notice_id(url, title, page_url)
-        notice = Notice(notice_id, title, url, last_date)
+        if label:
+            if APPLY_LINK.search(own_text) and not SESSION_LINK.search(url):
+                continue  # the log-in page, the same for every advert
+            panel[key] = _text(row)
+        notice = Notice(notice_id, title[label.end():] if label else title, url, last_date, dated=newest_date(f"{title} {around}", now))
         # On its own: it names the notice itself (NFC uses one title every year) or has a date.
         alone = not broken and (descriptive or bool(last_date) or _names_a_year(around.replace(title, " ")))
         copies.setdefault(key, []).append((score, alone, notice))
 
     notices = {}
-    for key, found in copies.items():
+    first_list = []
+    for key, found in sorted(copies.items(), key=lambda item: item[0] in panel):  # the second list last
         # The advertisement is old: its Hindi copy or 'Apply online' link without any date is not a new notice.
         found = [copy for copy in found if copy[1] or key not in old or copy[0] > old[key]]
         if not found:
             continue
         notice = max(found, key=lambda copy: copy[0])[2]  # the first one with the highest score
+        if key in panel:
+            notice = replace(notice, external_id=_panel_id(panel[key], notice, first_list, page_url))
+        else:
+            first_list.append(notice)
         # ISRO lists one notice several times ('Inviting applications...', 'Extension of time...'):
         # keep one, with the latest date.
         same = notices.get(notice.external_id)
         if same:
             days = [day for day in (same.last_date, notice.last_date) if day is not None]
-            keep = notice if UPDATE.search(same.title) and not UPDATE.search(notice.title) else same
+            keep = notice if key not in panel and UPDATE.search(same.title) and not UPDATE.search(notice.title) else same
             notice = replace(keep, last_date="" if "" in days else max(days, default=None))
         notices[notice.external_id] = notice
     return keep_one_language(notices.values())

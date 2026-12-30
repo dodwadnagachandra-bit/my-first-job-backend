@@ -26,7 +26,7 @@ from urllib.parse import quote, urljoin
 
 from .psu_page import (DEVANAGARI, EXTRA_DOCUMENT, FULL_DATE, NOTICE_WORDS, NOT_AN_OPENING, OLD_AFTER_DAYS, Notice,
                        _Node, _cells, _clean_title, _document_score, _is_document_link, _link_parts, _read,
-                       _row_text, _squeeze, _text, _title_id, document_id, find_notices, is_old, keep_one_language,
+                       _row_text, _squeeze, _text, _title_id, document_id, find_notices, is_old, keep_one_language, newest_date,
                        not_for_us, page_text)
 from .psu_rules import INDIA_TIME, parse_date, read_last_date
 
@@ -188,8 +188,9 @@ def _box_notices(html, page_url, hint, now, left_out):
             left_out.append(title)
             continue
         by_title = not document or hint.get("id") == "title"
+        dated = newest_date(f"{title} {document[1] if document else ''} {nearby}", now)
         notice = Notice(_title_id(title, page_url) if by_title else document_id(document[0]), title,
-                        document[0] if document else page_url, last_date, bool(document))
+                        document[0] if document else page_url, last_date, bool(document), dated)
         notices.setdefault(notice.external_id, notice)
     return keep_one_language(notices.values())
 
@@ -261,7 +262,7 @@ def _json_notices(text, page_url, hint, now, left_out):
             continue
         url = urljoin(fields.get("base", page_url), quote(file_name, safe="/%:?=&()+,;@~!*'")) if file_name else page
         notice = Notice(document_id(url) if file_name else _title_id(title, page), title, url,
-                        last_date, bool(file_name))
+                        last_date, bool(file_name), newest_date(published, now))
         same = notices.get(title.lower())  # one opening often has several documents: the first, or the first with a date
         if same is None or (notice.last_date and not same.last_date):
             notices[title.lower()] = notice

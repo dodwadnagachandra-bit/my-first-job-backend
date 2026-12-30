@@ -19,10 +19,10 @@ DATE = (
 # Up to 140 characters may stand between the words 'last date' and the date itself. They may not reach into the next
 # table cell or sentence, or hold a word that shows the date is about something else.
 GAP = (r"(?:(?!\||[.;]\s+[a-z]|\b(?:start|opening|begin|commenc|interview|exam|test|birth|age\b|crucial|publi|post(?:ed|ing)\b|"
-       r"upload|update|dated?\b|adv(?:ertise|t)|issue|notif|days\b|degree|complet|earlier|previous|original|old\b|"
+       r"validity|valid\s+(?:up\s*to|till|until)\b|upload|update|dated?\b|adv(?:ertise|t)|issue|notif|days\b|degree|complet|earlier|previous|original|old\b|"
        + MONTH + r"\b)|" + DATE + r").){0,140}?")
 LAST_DATE_WORDS = (
-    r"(?:last\s+date(?!\W+(?:(?:of|for|to)\W+)?(?:\w+\W+){0,2}?(?:payment|pay|fees?|remit\w*|hard|print\w*)\b)|"
+    r"(?:last\s+date(?!\W+(?:and\s+time\W+)?(?:(?:of|for|to)\W+)?(?:\w+\W+){0,2}?(?:payment|pay|fees?|remit\w*|hard|print\w*)\b)|"
     r"closing\s+of\s+(?:on-?line|submission|application|registration)|closing\s+date|due\s+date|"
     r"end\s+(?:date|dt)|date\s+of\s+clos(?:ing|ure)|"
     r"(?:appl(?:y|ications?|ied)|submit(?:ted)?|submission|reach|received)\b"
@@ -30,6 +30,9 @@ LAST_DATE_WORDS = (
     r"[^.;|]){0,120}?(?:on\s+or\s+before|latest\s+by|not\s+later\s+than))"
 )
 LAST_DATE = re.compile(LAST_DATE_WORDS + GAP + f"({DATE})", re.IGNORECASE | re.DOTALL)
+# 'Applications will be accepted online only from 06 OCT (1100 HRS) to 21 OCT 26'
+ACCEPTED = re.compile(r"\bapplications?\b[^.;|]{0,40}?\baccepted\b[^.;|]{0,30}?\bfrom\b(?:" + DATE + r"|[^.;|]){0,60}?\bto\s+"
+                      + f"({DATE})", re.IGNORECASE | re.DOTALL)
 SECOND_DATE = re.compile(r"[^\w|]*(?:(?:now|new|to|till|until|up|upto|and|or|is)\W+){0,3}" + DATE, re.IGNORECASE)
 CUT_OFF = re.compile(r"cut[\s-]*off|eligibility", re.IGNORECASE)  # 'Cut off date for age will be the last date i.e. ...'
 ON_OR_BEFORE = re.compile(r"on\s+or\s+before|latest\s+by|not\s+later\s+than", re.IGNORECASE)
@@ -133,6 +136,7 @@ def read_last_date(text):
         dates.add(day)
         if not moved and SECOND_DATE.match(text, match.end()):
             unclear = True  # 'Last date 01.12.2026 / 15.12.2026'
+    dates.update(day for day in (parse_date(match.group(1)) for match in ACCEPTED.finditer(text)) if day)
     if unclear or (moved and max(dates | moved) not in moved) or (not moved and len(dates) > 1):
         return ""
     found = moved or dates

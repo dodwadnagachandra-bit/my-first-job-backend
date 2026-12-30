@@ -4,13 +4,13 @@ import json
 import logging
 import time
 from dataclasses import replace
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from .models import Job
 from .psu_download import PSU_FOLDER, download, new_session, read_pdf, save_pdf
 from .psu_lists import read_hint, read_page
-from .psu_page import SESSION_LINK, find_advert_pdf, page_text
-from .psu_rules import has_passed, read_last_date, summarise, with_last_date
+from .psu_page import OPEN_DAYS_AHEAD, SESSION_LINK, find_advert_pdf, page_text
+from .psu_rules import INDIA_TIME, has_passed, read_last_date, summarise, with_last_date
 
 log = logging.getLogger("watcher")
 
@@ -20,6 +20,8 @@ MAX_TOTAL_SECONDS = 180  # for all the notices of one company in one run
 MAX_RUN_SECONDS = 300  # for all the government companies in one run; the rest wait for the next run
 MAX_LETTERS = 200_000  # of a page
 DELAY_SECONDS = 1.0
+NEWS_DAYS = 30  # a notice the site itself dates longer ago than this is no news when we find it (_old_finds)
+MANY_AT_ONCE = 3  # so many undated notices at once, where none was open before: a list that could not be read until now
 SCANNED = "The notice is a scanned PDF without readable text: open it to see the details"
 NOTHING_FOUND = "Open the notice to see the details"
 NO_NOTICES = "no-open-notices"
@@ -35,7 +37,8 @@ def fetch_psu(slug, fetch_filter=None, cutoff=None):
         return [Job(external_id=NO_NOTICES, title="", location="", url=slug, unverified=True)]
     # A notice without its own link has nothing to open: only the page can be shown.
     return [Job(external_id=notice.external_id, title=notice.title, location="", url=notice.url,
-                last_date=notice.last_date, details=None if notice.has_document else NOTHING_FOUND) for notice in notices]
+                last_date=notice.last_date, details=None if notice.has_document else NOTHING_FOUND, dated=notice.dated)
+            for notice in notices]
 
 
 def _last_tried():
@@ -167,6 +170,25 @@ def _moved_up(fetched, stored):
     return {job.external_id for job in fetched[known[-1] + 1:]} if known else set()
 
 
+def _old_finds(new, stored, hint, now):
+    """Ids of new notices that are old news: stored, never announced.
+
+    SSC's list came with 10 entries at the first check and with 100 the next day, so adverts of September looked new.
+    * A last date that has not passed (and is not too far ahead to be true) proves that a notice is open: always news.
+    * A JSON list says when each entry was published: longer ago than NEWS_DAYS is never news.
+    * Any other page only when none of its notices was open until now (never one stored, or an empty list for some time):
+      the newest date beside the notice counts the same way, and of undated ones MANY_AT_ONCE together are an old list
+      that can be read again. One or two are news: so the first notice of a site that honestly had none is announced.
+    """
+    today = now.astimezone(INDIA_TIME).date()
+    ahead, long_ago = (today + timedelta(days=OPEN_DAYS_AHEAD)).isoformat(), (today - timedelta(days=NEWS_DAYS)).isoformat()
+    nothing_open = not any(row["is_open"] for row in stored.values())
+    unsure = [job for job in new if not (job.last_date and today.isoformat() <= job.last_date <= ahead)]
+    many = sum(not job.dated for job in unsure) >= MANY_AT_ONCE
+    return {job.external_id for job in unsure if (
+        job.dated < long_ago and (nothing_open or "json" in hint) if job.dated else nothing_open and many)}
+
+
 def complete(result, fetched, stored, page_url, now, stop_at=float("inf"), fetch_filter=None):
     """Finish the result of a check: open new notices, look again at known ones, and do not alert for closed ones.
 
@@ -182,6 +204,9 @@ def complete(result, fetched, stored, page_url, now, stop_at=float("inf"), fetch
         alert_ids -= _moved_up(fetched, stored)
     new = [job for job in result.to_store if not stored.get(job.external_id, {}).get("is_open")]
     new = add_details(new, page_url, now, stop_at)
+    old_finds = _old_finds(new, stored, hint, now)
+    result.old_news = len([notice_id for notice_id in old_finds & alert_ids if notice_id not in stored])
+    alert_ids -= old_finds
     for i, job in enumerate(new):
         row = stored.get(job.external_id)  # a notice that had left the page and is back: keep what we knew
         if row:

@@ -81,6 +81,8 @@ def check_company(company, repo, fetch=fetch_jobs, max_age_days=DEFAULT_MAX_AGE_
 
     if is_psu:
         psu.complete(result, fetched, stored, company["ats_slug"], now, stop_at, company.get("fetch_filter"))
+        if result.old_news:
+            log.info("%d notices stored quietly as old news (%s)", result.old_news, company["name"])
     # Only the jobs to announce wait in the alert queue; first-check jobs and closed notices count as announced.
     alert_ids = {job.external_id for job in result.to_notify}
     repo.save_jobs(company["id"], result.to_store, with_details=is_psu, alert_ids=alert_ids)

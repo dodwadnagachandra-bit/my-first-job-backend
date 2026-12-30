@@ -8,6 +8,7 @@ class CheckResult:
     closed_ids: set = field(default_factory=set)
     is_baseline: bool = False
     suspicious_empty: bool = False
+    old_news: int = 0  # new notices stored without an alert because they are old (psu only)
 
 
 def compare(previous_ids, fetched, is_first_check, allow_empty=False):
