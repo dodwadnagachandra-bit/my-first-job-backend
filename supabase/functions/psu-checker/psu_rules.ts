@@ -16,15 +16,21 @@ export const DATE = String.raw`(?:(?<!\d)\d{4}-\d{1,2}-\d{1,2}(?!\d)` +
   String.raw`|(?<!\d)\d{1,2}\s?(?:st|nd|rd|th)?[\s.,/-]{0,3}(?:of\s+)?${MONTH}[\s.,/'-]{0,3}${YEAR}` +
   String.raw`|\b${MONTH}\.?\s+\d{1,2}(?:st|nd|rd|th)?,?\s+20\d\d(?!\d))`;
 const GAP = String.raw`(?:(?!\||[.;]\s+[a-z]|\b(?:start|opening|begin|commenc|interview|exam|test|birth|age\b|crucial|publi|post(?:ed|ing)\b|` +
-  String.raw`upload|update|dated?\b|adv(?:ertise|t)|issue|notif|days\b|degree|complet|earlier|previous|original|old\b|` +
+  String.raw`validity|valid\s+(?:up\s*to|till|until)\b|upload|update|dated?\b|adv(?:ertise|t)|issue|notif|days\b|degree|complet|earlier|previous|original|old\b|` +
   MONTH + String.raw`\b)|` + DATE + String.raw`).){0,140}?`;
-const LAST_DATE_WORDS = String.raw`(?:last\s+date(?!\W+(?:(?:of|for|to)\W+)?(?:\w+\W+){0,2}?(?:payment|pay|fees?|remit\w*|hard|print\w*)\b)|` +
+const LAST_DATE_WORDS = String.raw`(?:last\s+date(?!\W+(?:and\s+time\W+)?(?:(?:of|for|to)\W+)?(?:\w+\W+){0,2}?(?:payment|pay|fees?|remit\w*|hard|print\w*)\b)|` +
   String.raw`closing\s+of\s+(?:on-?line|submission|application|registration)|closing\s+date|due\s+date|` +
   String.raw`end\s+(?:date|dt)|date\s+of\s+clos(?:ing|ure)|` +
   String.raw`(?:appl(?:y|ications?|ied)|submit(?:ted)?|submission|reach|received)\b` +
   String.raw`(?:(?!issued|certificat|born|acqui|pass|qualif|have\b|degree|complet|obtain|possess|result|experience|years|\bage\b)` +
   String.raw`[^.;|]){0,120}?(?:on\s+or\s+before|latest\s+by|not\s+later\s+than))`;
 const LAST_DATE = py(LAST_DATE_WORDS + GAP + `(${DATE})`, "isg");
+// 'Applications will be accepted online only from 06 OCT (1100 HRS) to 21 OCT 26'
+const ACCEPTED = py(
+  String.raw`\bapplications?\b[^.;|]{0,40}?\baccepted\b[^.;|]{0,30}?\bfrom\b(?:` + DATE + String.raw`|[^.;|]){0,60}?\bto\s+` +
+    `(${DATE})`,
+  "isg",
+);
 const SECOND_DATE = py(String.raw`[^\w|]*(?:(?:now|new|to|till|until|up|upto|and|or|is)\W+){0,3}` + DATE, "iy");
 const CUT_OFF = py(String.raw`cut[\s-]*off|eligibility`, "i");
 const ON_OR_BEFORE = py(String.raw`on\s+or\s+before|latest\s+by|not\s+later\s+than`, "i");
@@ -166,6 +172,10 @@ export function readLastDate(text: string): string | null {
     }
     dates.add(day);
     if (moved.size === 0 && matchAt(SECOND_DATE, text, end)) unclear = true; // 'Last date 01.12.2026 / 15.12.2026'
+  }
+  for (const match of findAll(ACCEPTED, text)) {
+    const day = parseDate(match[1]);
+    if (day) dates.add(day);
   }
   const all = new Set([...dates, ...moved]);
   if (unclear || (moved.size > 0 && !moved.has(maxOf(all))) || (moved.size === 0 && dates.size > 1)) return "";

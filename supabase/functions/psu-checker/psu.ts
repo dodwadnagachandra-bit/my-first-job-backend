@@ -9,14 +9,16 @@
 //   notice again (stored notices without details) and stores the details pypdf reads.
 import { HeavyPdfError, OutOfTimeError } from "./errors.ts";
 import { readHint, readPage } from "./psu_lists.ts";
-import { findAdvertPdf, pageText, SESSION_LINK } from "./psu_page.ts";
-import { hasPassed, readLastDate, summarise, withLastDate } from "./psu_rules.ts";
+import { daysBefore, findAdvertPdf, OPEN_DAYS_AHEAD, pageText, SESSION_LINK } from "./psu_page.ts";
+import { hasPassed, indiaToday, readLastDate, summarise, withLastDate } from "./psu_rules.ts";
 import { pyHead } from "./pyre.ts";
 
 export const MAX_DOCUMENTS = 10; // new notices opened per company per run
 export const MAX_RETRIES = 3; // stored notices without details, opened per company per run
 export const MAX_LETTERS = 200_000; // of a page
 export const DELAY_MS = 1000;
+const NEWS_DAYS = 30; // a notice the site itself dates longer ago than this is no news when we find it (oldFinds)
+const MANY_AT_ONCE = 3; // so many undated notices at once, where none was open before: a list that could not be read until now
 export const SCANNED = "The notice is a scanned PDF without readable text: open it to see the details";
 export const NOTHING_FOUND = "Open the notice to see the details";
 export const NO_NOTICES = "no-open-notices";
@@ -29,6 +31,7 @@ export interface Job {
   posted_at: string | null;
   details: string | null;
   last_date: string | null; // 'YYYY-MM-DD', '' = the page is unclear about it, null = not known
+  dated?: string | null; // the newest date the list shows for it; not saved
   unverified?: boolean;
 }
 
@@ -45,6 +48,7 @@ export interface CheckResult {
   closedIds: Set<string>;
   isBaseline: boolean;
   suspiciousEmpty: boolean;
+  oldNews?: number; // new notices stored without an alert because they are old
 }
 
 export interface PsuDeps {
@@ -94,7 +98,7 @@ export async function fetchPsu(slug: string, fetchFilter: string | null, deps: P
   // A notice without its own link has nothing to open: only the page can be shown.
   return notices.map((n) => ({
     external_id: n.external_id, title: n.title, location: "", url: n.url, posted_at: null,
-    details: n.has_document ? null : NOTHING_FOUND, last_date: n.last_date,
+    details: n.has_document ? null : NOTHING_FOUND, last_date: n.last_date, dated: n.dated,
   }));
 }
 
@@ -247,6 +251,22 @@ function movedUp(fetched: Job[], stored: Map<string, StoredNotice>): string[] {
 }
 
 /**
+ * Ids of new notices that are old news: stored, never announced (Python: _old_finds, with the reasons). A last date that
+ * has not passed: always news. A JSON list: not when published longer ago than NEWS_DAYS. Any other page, only when none
+ * of its notices was open until now: the date beside the notice counts the same way, and MANY_AT_ONCE undated are old.
+ */
+function oldFinds(fresh: Job[], stored: Map<string, StoredNotice>, isJson: boolean, now: Date): Set<string> {
+  const today = indiaToday(now);
+  const ahead = daysBefore(today, -OPEN_DAYS_AHEAD);
+  const longAgo = daysBefore(today, NEWS_DAYS);
+  const nothingOpen = ![...stored.values()].some((row) => row.is_open);
+  const unsure = fresh.filter((job) => !(job.last_date && today <= job.last_date && job.last_date <= ahead));
+  const many = unsure.filter((job) => !job.dated).length >= MANY_AT_ONCE;
+  return new Set(unsure.filter((job) => job.dated ? job.dated < longAgo && (nothingOpen || isJson) : nothingOpen && many)
+    .map((job) => job.external_id));
+}
+
+/**
  * Finish the result of a check: open new notices, look again at known ones, and do not alert for closed ones.
  * stored = the notices in the database. Deferred new notices are left out of result.toStore (see top).
  */
@@ -270,7 +290,15 @@ export async function complete(
   const alertIds = new Set(result.toNotify.map((job) => job.external_id));
   if (hint.first !== undefined) for (const id of movedUp(fetched, stored)) alertIds.delete(id);
   let fresh = result.toStore.filter((job) => !stored.get(job.external_id)?.is_open);
+  const isJson = hint.json !== undefined;
+  const quiet = oldFinds(fresh, stored, isJson, now);
   fresh = await addDetails(fresh, pageUrl, now, deps, progress, { lastTry: false, deferrable: true });
+  // Old news waits for no call: stored now without details (lookAgain fills them in). Left for the next call, it would
+  // stand beside open notices of the same list and look new.
+  for (const id of quiet) progress.deferred.delete(id);
+  const old = [...oldFinds(fresh, stored, isJson, now)];
+  result.oldNews = old.filter((id) => alertIds.has(id) && !stored.has(id)).length;
+  for (const id of old) alertIds.delete(id);
   fresh = fresh.map((job) => {
     const row = stored.get(job.external_id); // a notice that had left the page and is back: keep what we knew
     if (!row) return job;

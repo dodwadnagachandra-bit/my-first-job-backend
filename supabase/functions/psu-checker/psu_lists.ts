@@ -18,6 +18,7 @@ import {
   NOT_AN_OPENING,
   notForUs,
   type Notice,
+  newestDate,
   NOTICE_WORDS,
   OLD_AFTER_DAYS,
   pageText,
@@ -193,6 +194,7 @@ function boxNotices(html: string, pageUrl: string, hint: Hint, now: Date, leftOu
         url: document ? document[0] : pageUrl,
         last_date: lastDate,
         has_document: document !== null,
+        dated: newestDate(`${title} ${document ? document[1] : ""} ${nearby}`, now),
       });
     }
   }
@@ -281,6 +283,7 @@ function jsonNotices(content: string, pageUrl: string, hint: Hint, now: Date, le
       url,
       last_date: lastDate,
       has_document: fileName !== "",
+      dated: newestDate(published, now),
     };
     // one opening often has several documents: the first, or the first with a date
     const same = notices.get(title.toLowerCase());

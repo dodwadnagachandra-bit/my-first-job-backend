@@ -148,10 +148,13 @@ const SECTION_NAME = py(
 );
 const FINANCIAL_YEAR = py(String.raw`(?<!\d)(20[0-4]\d)\s?[-–/]\s?(?:20)?(\d\d)(?!\d)`, "g"); // 2026-27
 // a last date further ahead is probably read wrongly, so it does not prove that a notice is open
-const OPEN_DAYS_AHEAD = 120;
+export const OPEN_DAYS_AHEAD = 120;
 export const FULL_DATE = py(DATE, "ig");
 // /2025-11/ or /2025/11/: when the file was put there
 const UPLOAD_FOLDER = py(String.raw`/20[0-4]\d[-/](?:0?[1-9]|1[0-2])/`);
+const UPLOAD_FOLDERS = py(String.raw`/20[0-4]\d[-/](?:0?[1-9]|1[0-2])/`, "g");
+// NTPC's second list of the same adverts: 'Advt No. 20/26 - Open ... Advertisement text: Assistant Officer'
+const PANEL_LABEL = py(String.raw`^.*?\badvertisement\s+text\s*:\s*(?=\S)`, "i");
 export const OLD_AFTER_DAYS = 240;
 const PAGE_BUTTON = py(String.raw`(?:^|&)(?:page|order|sort|lang)=`, "i");
 const WHOLE_CARD = py(String.raw`closing date|last updated`, "i"); // text of a complete notice, not a title
@@ -183,6 +186,7 @@ export interface Notice {
   url: string;
   last_date: string | null; // 'YYYY-MM-DD' when the page shows it, '' when the page is unclear about it
   has_document: boolean; // false: the page has no link for this notice, so there is nothing to open
+  dated: string | null; // the newest date (not in the future) the list shows for it, 'YYYY-MM-DD'
 }
 
 let nodeCount = 0;
@@ -486,7 +490,7 @@ function years(value: string): number[] {
 }
 
 /** 'YYYY-MM-DD' so many days earlier. */
-function daysBefore(day: string, days: number): string {
+export function daysBefore(day: string, days: number): string {
   return new Date(Date.parse(day) - days * 86_400_000).toISOString().slice(0, 10);
 }
 
@@ -541,6 +545,16 @@ export function isOld(title: string, around: string, now: Date, lastDate: string
   return newest <= Number(latest.slice(0, 4)) && latest < daysBefore(today, days);
 }
 
+/** The newest full date (or month of an upload folder, as its 28th) in a text that is not in the future, or null. */
+export function newestDate(value: string, now: Date): string | null {
+  const today = indiaToday(now);
+  const folders = findAll(UPLOAD_FOLDERS, value).map((m) => `${m[0].slice(1, -1).replaceAll("/", "-")}-28`);
+  const days = [...findAll(FULL_DATE, value).map((m) => m[0]), ...folders].map(parseDate).filter((d): d is string => d !== null)
+    .map((d) => d.endsWith("-28") && d.slice(0, 7) === today.slice(0, 7) && d > today ? today : d)
+    .filter((d) => d <= today);
+  return days.length === 0 ? null : days.reduce((a, b) => (b > a ? b : a));
+}
+
 /** The address without the part that only says when the file was put there ('?t=1797933817281', 'x.pdf?v=1.4'). */
 export function documentId(url: string): string {
   const short = url.replace(VERSION_PART, "");
@@ -556,6 +570,26 @@ export function titleId(title: string, pageUrl: string): string {
   const number = ADVT_NUMBER.exec(title);
   const name = number ? number[1] : title;
   return `${pageUrl}#${pyHead(pyStrip(name.toLowerCase().replace(ID_UNSAFE, "-"), "-"), 150)}`;
+}
+
+/** The biggest box around a link of a second list that is about one advert only. */
+function panelCard(link: Node): Node {
+  let best = link;
+  let node = link.parent;
+  for (let i = 0; i < MAX_CLIMB && node !== null; i++, node = node.parent) {
+    if (text(node).toLowerCase().split("advertisement text").length > 2) break;
+    best = node;
+  }
+  return best;
+}
+
+/** The id of a notice of a second list: of the notice of the first list with its advert number or that it names in
+ * full, else its advert number. */
+function panelId(nearby: string, notice: Notice, others: Notice[], pageUrl: string): string {
+  const number = ADVT_NUMBER.test(nearby) ? titleId(nearby, pageUrl) : "";
+  const same = others.find((other) => number && ADVT_NUMBER.test(other.title) && titleId(other.title, pageUrl) === number) ??
+    others.find((other) => pyLen(other.title) > 20 && nearby.includes(pyHead(other.title, 100)));
+  return same?.external_id ?? (number || notice.external_id);
 }
 
 /** Hindi titles only when the page has no English ones. */
@@ -576,6 +610,7 @@ export function findNotices(html: string, pageUrl: string, fetchFilter: string |
   const pageKey = pageUrl.split("#")[0].replace(/\/+$/, "");
   const pagePath = urlsplit(pageUrl).path;
   const copies = new Map<string, [number, boolean, Notice][]>(); // [score, alone, notice]: documents of one opening
+  const panel = new Map<string, string>(); // the same key -> text around a notice of a second list (PANEL_LABEL)
   const old = new Map<string, number>(); // best score of its documents that are old
 
   for (const link of read(html).links.slice(0, MAX_LINKS)) {
@@ -611,7 +646,10 @@ export function findNotices(html: string, pageUrl: string, fetchFilter: string |
     const broken = parts.path.endsWith("."); // no real copy on the page: any other document is better
     const score = documentScore(ownText, aboutLink, isPdf) - (broken ? 9 : 0);
     // Two table rows with the same words are two notices (BARC); elsewhere the same title is the same notice.
-    const key = `${title.toLowerCase().replace(NOT_WORD_RUN, "")}\u0000${row !== null ? row.id : ""}`;
+    // NTPC: every card of its second list is one advert (panel), also when an older one had the same title.
+    const label = PANEL_LABEL.exec(title);
+    const box = label ? panelCard(link) : row;
+    const key = `${title.toLowerCase().replace(NOT_WORD_RUN, "")}\u0000${box !== null ? box.id : ""}`;
     if (isOld(title, nearLink, now, lastDate)) {
       old.set(key, Math.max(score, old.get(key) ?? score));
       leftOut.push(title);
@@ -619,7 +657,18 @@ export function findNotices(html: string, pageUrl: string, fetchFilter: string |
     }
 
     const id = titleIds ? titleId(title, pageUrl) : noticeId(url, title, pageUrl);
-    const notice: Notice = { external_id: id, title, url, last_date: lastDate, has_document: true };
+    if (label) {
+      if (APPLY_LINK.test(ownText) && !SESSION_LINK.test(url)) continue; // the log-in page, the same for every advert
+      panel.set(key, text(box!));
+    }
+    const notice: Notice = {
+      external_id: id,
+      title: label ? title.slice(label[0].length) : title,
+      url,
+      last_date: lastDate,
+      has_document: true,
+      dated: newestDate(`${title} ${nearLink}`, now),
+    };
     // On its own: it names the notice itself (NFC uses one title every year) or has a date.
     const alone = !broken && (isNamed || !!lastDate || namesAYear(nearLink.replaceAll(title, " ")));
     const known = copies.get(key);
@@ -628,18 +677,23 @@ export function findNotices(html: string, pageUrl: string, fetchFilter: string |
   }
 
   const notices = new Map<string, Notice>();
-  for (const [key, all] of copies) {
+  const firstList: Notice[] = [];
+  const ordered = [...copies].sort(([a], [b]) => Number(panel.has(a)) - Number(panel.has(b))); // the second list last
+  for (const [key, all] of ordered) {
     // The advertisement is old: its Hindi copy or 'Apply online' link without any date is not a new notice.
     const oldScore = old.get(key);
     const found = all.filter(([score, alone]) => alone || oldScore === undefined || score > oldScore);
     if (found.length === 0) continue;
     let notice = found.reduce((a, b) => (b[0] > a[0] ? b : a))[2]; // the first one with the highest score
+    const around = panel.get(key);
+    if (around !== undefined) notice = { ...notice, external_id: panelId(around, notice, firstList, pageUrl) };
+    else firstList.push(notice);
     // ISRO lists one notice several times ('Inviting applications...', 'Extension of time...'): keep one,
     // with the latest date.
     const same = notices.get(notice.external_id);
     if (same) {
       const days = [same.last_date, notice.last_date].filter((d): d is string => d !== null);
-      const keep = UPDATE.test(same.title) && !UPDATE.test(notice.title) ? notice : same;
+      const keep = around === undefined && UPDATE.test(same.title) && !UPDATE.test(notice.title) ? notice : same;
       const lastDate = days.includes("") ? "" : days.length > 0 ? days.reduce((a, b) => (b > a ? b : a)) : null;
       notice = { ...keep, last_date: lastDate };
     }

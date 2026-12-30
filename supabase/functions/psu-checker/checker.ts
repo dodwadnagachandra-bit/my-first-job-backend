@@ -59,6 +59,7 @@ export interface CompanyReport {
   closed: number;
   opened: number; // notices opened
   deferred: number; // new notices left for the next call
+  old_news?: number; // new notices stored without an alert because they are old (only when there are any)
   seconds: number;
   cpu_ms: number;
   error?: string;
@@ -202,6 +203,10 @@ export async function checkCompany(
     new_jobs: result.toNotify.length, closed: result.closedIds.size, opened: progress.opened,
     deferred: progress.deferred.size,
   });
+  if (result.oldNews) {
+    Object.assign(report, { old_news: result.oldNews });
+    deps.log(`${result.oldNews} notices stored quietly as old news (${company.name})`);
+  }
   if (progress.deferred.size > 0) {
     deps.log(`${company.name}: ${progress.deferred.size} new notices left for the next call (no time left)`);
     await db.freeCompany(company.id);
